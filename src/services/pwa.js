@@ -73,7 +73,11 @@ export function shouldBypassPwaCache(
     return true;
   }
 
-  const { pathname } = parsedUrl;
+  const { pathname, searchParams } = parsedUrl;
+  if (searchParams.has('embed')) {
+    return true;
+  }
+
   if (
     pathname === '/api' ||
     pathname.startsWith('/api/') ||
@@ -82,19 +86,23 @@ export function shouldBypassPwaCache(
     pathname === '/ping' ||
     pathname === '/metrics' ||
     pathname === '/config.json' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/404.html' ||
     pathname === '/sw.js'
   ) {
     return true;
   }
 
-  const isNavigation =
-    mode === 'navigate' || pathname === '/' || pathname === '/index.html';
+  const isAppShellNavigation =
+    mode === 'navigate' && (pathname === '/' || pathname === '/index.html');
+  const isEntryDocument = pathname === '/' || pathname === '/index.html';
   const isStaticAsset =
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/icons/') ||
     pathname === '/manifest.webmanifest';
 
-  return !(isNavigation || isStaticAsset);
+  return !(isAppShellNavigation || isEntryDocument || isStaticAsset);
 }
 
 /**

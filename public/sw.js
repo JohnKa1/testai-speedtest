@@ -1,4 +1,4 @@
-const CACHE_NAME = 'testai-static-v3';
+const CACHE_NAME = 'testai-static-v4';
 const CACHE_PREFIX = 'testai-static-';
 
 const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest'];
@@ -6,7 +6,8 @@ const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest'];
 /**
  * Determina se uma requisição deve ignorar completamente o Service Worker.
  * Regra crítica: nunca interceptar medições (/download, /upload, /ping, /api/*),
- * /metrics, /config.json, speed.cloudflare.com ou métodos diferentes de GET.
+ * /metrics, /config.json, arquivos de rastreio/erro (/robots.txt, /sitemap.xml, /404.html),
+ * variantes ?embed=*, speed.cloudflare.com ou métodos diferentes de GET.
  *
  * @param {Request} request
  * @param {string} currentOrigin
@@ -29,9 +30,14 @@ function shouldBypassRequest(request, currentOrigin) {
     return true;
   }
 
-  const { pathname } = parsedUrl;
+  const { pathname, searchParams } = parsedUrl;
 
-  // Nunca interceptar rotas de medição, métricas, config dinâmica ou o próprio Service Worker
+  // Nunca interceptar variantes do Modo Widget (?embed=1 / ?embed=true)
+  if (searchParams.has('embed')) {
+    return true;
+  }
+
+  // Nunca interceptar rotas de medição, métricas, config dinâmica, arquivos SEO/404 ou o próprio SW
   if (
     pathname === '/api' ||
     pathname.startsWith('/api/') ||
@@ -40,30 +46,41 @@ function shouldBypassRequest(request, currentOrigin) {
     pathname === '/ping' ||
     pathname === '/metrics' ||
     pathname === '/config.json' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/404.html' ||
     pathname === '/sw.js'
   ) {
     return true;
   }
 
-  // Interceptar apenas navegação e assets estáticos do App Shell
-  const isNavigation =
-    request.mode === 'navigate' || pathname === '/' || pathname === '/index.html';
+  // Interceptar apenas navegação do App Shell e assets estáticos
+  const isAppShellNavigation =
+    request.mode === 'navigate' && (pathname === '/' || pathname === '/index.html');
+  const isEntryDocument = pathname === '/' || pathname === '/index.html';
   const isStaticAsset =
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/icons/') ||
     pathname === '/manifest.webmanifest';
 
-  return !(isNavigation || isStaticAsset);
+  return !(isAppShellNavigation || isEntryDocument || isStaticAsset);
 }
 
 /**
- * Estratégia Network-First com revalidação imediata em navegações e fallback offline.
+ * Estratégia Network-First com revalidação imediata em navegações do App Shell
+ * e fallback offline estrito (nunca armazena respostas de erro nem substitui 404 por HTML).
  *
  * @param {Request} request
  * @returns {Promise<Response>}
  */
 async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);
+  let pathname = '';
+  try {
+    pathname = new URL(request.url, self.location?.origin || 'http://localhost').pathname;
+  } catch {
+    pathname = '';
+  }
 
   try {
     const response =
@@ -73,6 +90,7 @@ async function networkFirst(request) {
     if (
       response &&
       response.ok &&
+      response.status === 200 &&
       (!response.type || response.type === 'basic') &&
       typeof response.clone === 'function'
     ) {
@@ -85,7 +103,7 @@ async function networkFirst(request) {
       return cached;
     }
 
-    if (request.mode === 'navigate') {
+    if (request.mode === 'navigate' && (pathname === '/' || pathname === '/index.html')) {
       const fallback = (await cache.match('/index.html')) || (await cache.match('/'));
       if (fallback) {
         return fallback;

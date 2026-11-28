@@ -1,19 +1,33 @@
 {$DOMAIN:localhost} {
+  @embed_query {
+    query embed=*
+  }
+
+  @tech_files {
+    path /sw.js /manifest.webmanifest
+  }
+
   header {
     X-Content-Type-Options "nosniff"
     Referrer-Policy "strict-origin-when-cross-origin"
-    Content-Security-Policy "frame-ancestors {$ALLOWED_FRAME_ANCESTORS:'self'};"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors {$ALLOWED_FRAME_ANCESTORS:'self'};"
     -X-Frame-Options
   }
 
+  header @embed_query X-Robots-Tag "noindex, follow"
+  header @tech_files X-Robots-Tag "noindex, nofollow"
+
   # Bloqueia /metrics na borda pública; Prometheus coleta internamente via http://api:3001/metrics
   handle /metrics {
+    header X-Robots-Tag "noindex, nofollow"
     respond "Forbidden" 403
   }
 
   # Rotas de medição e Looking Glass: zero compressão, zero buffering e sem cache
   handle /api/* {
     header Cache-Control "no-store, no-cache, must-revalidate"
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy api:3001 {
       flush_interval -1
       header_up Host {host}
@@ -26,10 +40,11 @@
   # Configuração dinâmica white-label nunca deve ser cacheada
   handle /config.json {
     header Cache-Control "no-store, no-cache, must-revalidate"
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy web:80
   }
 
-  # Frontend estático (SPA)
+  # Frontend estático (App + 404 real via web:80)
   handle {
     encode zstd gzip
     reverse_proxy web:80

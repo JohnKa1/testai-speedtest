@@ -9,6 +9,7 @@ RUN npm ci
 COPY index.html tsconfig.json vite.config.js ./
 COPY public ./public
 COPY src ./src
+ENV TESTAI_DEPLOY_PROFILE=onnet
 RUN npm run build
 
 FROM node:22-alpine AS api
@@ -26,6 +27,7 @@ CMD ["node", "server/index.js"]
 FROM nginx:1.27-alpine AS web
 
 COPY --from=builder /app/dist /usr/share/nginx/html
+COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/entrypoint.sh /entrypoint.sh
 

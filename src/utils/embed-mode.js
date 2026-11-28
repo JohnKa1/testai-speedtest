@@ -24,7 +24,8 @@ export function isEmbedMode(search = '') {
 }
 
 /**
- * Aplica ou remove a classe `is-embed` no `<body>` conforme a query string atual.
+ * Aplica ou remove a classe `is-embed` no `<body>` conforme a query string atual,
+ * reforçando no DOM `<meta name="robots" content="noindex, follow">` como camada complementar.
  *
  * @param {string} [search]
  * @param {Document | null} [doc]
@@ -38,6 +39,36 @@ export function applyEmbedMode(
   if (doc?.body?.classList && typeof doc.body.classList.toggle === 'function') {
     doc.body.classList.toggle('is-embed', active);
   }
+
+  if (doc?.head && typeof doc.createElement === 'function') {
+    const existing =
+      typeof doc.head.querySelector === 'function'
+        ? doc.head.querySelector('meta[name="robots"]')
+        : null;
+
+    if (active) {
+      if (!existing && typeof doc.head.appendChild === 'function') {
+        const meta = doc.createElement('meta');
+        meta.setAttribute('name', 'robots');
+        meta.setAttribute('content', 'noindex, follow');
+        meta.setAttribute('data-embed-robots', 'true');
+        doc.head.appendChild(meta);
+      } else if (existing && typeof existing.setAttribute === 'function') {
+        existing.setAttribute('content', 'noindex, follow');
+      }
+    } else if (
+      existing &&
+      typeof existing.getAttribute === 'function' &&
+      existing.getAttribute('data-embed-robots') === 'true'
+    ) {
+      if (typeof existing.remove === 'function') {
+        existing.remove();
+      } else if (typeof doc.head.removeChild === 'function') {
+        doc.head.removeChild(existing);
+      }
+    }
+  }
+
   return active;
 }
 
