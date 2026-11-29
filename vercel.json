@@ -1,6 +1,7 @@
 {
   "buildCommand": "npm run build:public",
   "outputDirectory": "dist",
+  "trailingSlash": true,
   "headers": [
     {
       "source": "/config.json",
