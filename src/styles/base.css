@@ -296,6 +296,32 @@ body[data-ui-mode='advanced'] .app-shell {
   color: var(--text-2);
 }
 
+.footer-nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  list-style: none;
+}
+
+.footer-nav-link {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-noc);
+}
+
+.footer-nav-link:hover {
+  color: var(--text-1);
+  text-decoration: underline;
+}
+
+.footer-nav-link:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--sp-1);
+}
+
 .status-dot {
   width: 8px;
   height: 8px;

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F19" />
+    <meta
+      name="description"
+      content="Entenda ping alto, oscilação e lag em jogos online: diferença entre ping ocioso, jitter, perda de sondas, saturação de upload e Looking Glass TCP no TestAi."
+    />
+    <title>Ping Alto e Lag em Jogos: Jitter, Upload e Rota (Looking Glass) — TestAi</title>
+    <link rel="canonical" href="https://testai-speedtest.vercel.app/ping-alto-e-lag-em-jogos/" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="TestAi" />
+    <meta
+      property="og:title"
+      content="Ping Alto e Lag em Jogos: Jitter, Upload e Rota (Looking Glass) — TestAi"
+    />
+    <meta
+      property="og:description"
+      content="Entenda ping alto, oscilação e lag em jogos online: diferença entre ping ocioso, jitter, perda de sondas, saturação de upload e Looking Glass TCP no TestAi."
+    />
+    <meta property="og:url" content="https://testai-speedtest.vercel.app/ping-alto-e-lag-em-jogos/" />
+    <meta property="og:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TestAi — Diagnóstico de Ping, Jitter e Rota para Jogos"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Ping Alto e Lag em Jogos: Jitter, Upload e Rota (Looking Glass) — TestAi"
+    />
+    <meta
+      name="twitter:description"
+      content="Entenda ping alto, oscilação e lag em jogos online: diferença entre ping ocioso, jitter, perda de sondas, saturação de upload e Looking Glass TCP no TestAi."
+    />
+    <meta name="twitter:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Início",
+                "item": "https://testai-speedtest.vercel.app/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Ping alto e lag em jogos",
+                "item": "https://testai-speedtest.vercel.app/ping-alto-e-lag-em-jogos/"
+              }
+            ]
+          },
+          {
+            "@type": "Article",
+            "headline": "Ping alto e lag em jogos: como analisar jitter, upload e rota de conexão",
+            "description": "Entenda ping alto, oscilação e lag em jogos online: diferença entre ping ocioso, jitter, perda de sondas, saturação de upload e Looking Glass TCP no TestAi.",
+            "inLanguage": "pt-BR",
+            "url": "https://testai-speedtest.vercel.app/ping-alto-e-lag-em-jogos/",
+            "mainEntityOfPage": "https://testai-speedtest.vercel.app/ping-alto-e-lag-em-jogos/",
+            "image": "https://testai-speedtest.vercel.app/og-cover.png",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "TestAi",
+              "url": "https://testai-speedtest.vercel.app/"
+            }
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/src/styles/content-pages.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="site-brand" href="/">Test<span>Ai</span></a>
+        <a class="header-cta" href="/">Abrir medidor</a>
+      </header>
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Ping alto e lag em jogos</li>
+        </ol>
+      </nav>
+
+      <main class="article-content">
+        <section class="article-hero">
+          <span class="article-eyebrow">GAMING E ROTAS</span>
+          <h1>Ping alto e lag em jogos: como analisar jitter, upload e rota de conexão</h1>
+          <p class="article-lead">
+            Em partidas online, estabilidade importa mais do que ter centenas de megabits de download. Pequenas variações de atraso, perda de pacotes e upload saturado na rede local causam teleporte e comandos atrasados mesmo quando o placar de ping parece baixo.
+          </p>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Medir ping e estabilidade no TestAi</a>
+            <a class="cta-secondary" href="/internet-rapida-mas-travando/">Entender bufferbloat</a>
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>Os quatro fatores que mais causam lag em partidas</h2>
+          <ul>
+            <li><strong>Ping ocioso:</strong> é o tempo de ida e volta (RTT) sem tráfego concorrente. Mostra a base da latência até o servidor de teste ativo, mas sozinho não revela oscilações durante a partida.</li>
+            <li><strong>Jitter (oscilação entre pacotes):</strong> quando o ping alterna rapidamente entre valores baixos e altos, o jogo precisa aumentar o buffer de interpolação e o movimento dos oponentes parece irregular.</li>
+            <li><strong>Latência sob carga e saturação de upload:</strong> transmissões de tela, backups ou outros dispositivos enviando dados pela mesma rede podem preencher a fila de upload do roteador e atrasar pacotes do jogo.</li>
+            <li><strong>Perda e timeout de sondas:</strong> quando sondas falham ou expiram durante o teste sob carga, o sintoma costuma refletir microcortes de Wi-Fi, interferência ou congestionamento no enlace.</li>
+          </ul>
+          <div class="tech-note">
+            <strong>Dependência de método e destino:</strong> ping, jitter, perda e latência sob carga medidos no navegador usam sondas HTTP/TLS até o servidor de medição ativo (borda externa Cloudflare na demo pública ou servidor On-Net do provedor). Em jogos reais, o ping final também varia conforme o protocolo da partida (geralmente UDP) e a região física do servidor do jogo.
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>Diagnóstico &amp; Gaming e Looking Glass TCP no TestAi</h2>
+          <p>
+            Após concluir um teste no Modo Avançado, a aba <strong>Diagnóstico &amp; Gaming</strong> avalia a aptidão da conexão por pilares (latência base, estabilidade sob carga e consistência) e por gêneros de jogo (FPS competitivo, Battle Royale, MOBA e MMORPG/Co-op).
+          </p>
+          <h3>Sobre a aba Rota / Jogos (Looking Glass TCP)</h3>
+          <p>
+            O painel <strong>Rota / Jogos</strong> executa até 4 conexões TCP sequenciais nas portas 80 ou 443 para presets públicos (como Cloudflare DNS, Google DNS ou regiões AWS em São Paulo) ou para um IP/domínio público informado pelo usuário, respeitando travas Anti-SSRF contra endereços privados.
+          </p>
+          <p>
+            <strong>Importante:</strong> o Looking Glass TCP <strong>depende de uma instância On-Net ou servidor próprio do TestAi com o backend Node.js ativo</strong> (<span class="mono">/api/looking-glass</span>). Na demonstração pública estática da Vercel, esse endpoint não existe e a interface informa automaticamente que o recurso requer hospedagem self-hosted. Além disso, ele mede conectividade TCP a partir do servidor do provedor para os alvos testados, não sendo um diagnóstico universal de todas as rotas da internet nem substituindo testes específicos até o servidor oficial de cada jogo.
+          </p>
+        </section>
+
+        <section class="content-card">
+          <h2>Boas práticas rápidas antes de abrir chamado</h2>
+          <ol>
+            <li><strong>Teste preferencialmente no cabo Ethernet:</strong> Wi-Fi em 2,4 GHz ou sinal fraco em 5 GHz gera jitter e perda mesmo com fibra saudável.</li>
+            <li><strong>Verifique se o problema ocorre só no seu upload:</strong> observe os deltas separados de download e upload no Modo Avançado.</li>
+            <li><strong>Observe o selo de rota:</strong> na demo pública aparece <em>Rota Externa • Cloudflare</em>; quando hospedado no seu provedor, aparece <em>Servidor Local</em>, separando a última milha de rotas externas.</li>
+          </ol>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Iniciar diagnóstico para jogos</a>
+          </div>
+        </section>
+
+        <section class="related-section" aria-label="Guias relacionados">
+          <h2>Guias relacionados</h2>
+          <div class="related-grid">
+            <a class="related-card" href="/internet-rapida-mas-travando/">
+              <span class="related-card-title">Internet rápida mas travando</span>
+              <span class="related-card-desc">Entenda o bufferbloat e os limiares de ΔRTT no TestAi.</span>
+            </a>
+            <a class="related-card" href="/velocidade-contratada-wifi-lento/">
+              <span class="related-card-title">Wi-Fi lento na fibra</span>
+              <span class="related-card-desc">Compare bandas Wi-Fi, cabos e capacidade real do dispositivo.</span>
+            </a>
+            <a class="related-card" href="/sobre-o-testai/">
+              <span class="related-card-title">Sobre o TestAi</span>
+              <span class="related-card-desc">Desambiguação da marca, metodologia e deploy On-Net em Docker.</span>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <span>TestAi — Diagnóstico técnico de conexão.</span>
+        <a href="/">Voltar para o medidor</a>
+      </footer>
+    </div>
+  </body>
+</html>

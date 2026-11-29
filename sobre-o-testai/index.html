@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F19" />
+    <meta
+      name="description"
+      content="O que é o TestAi: medidor de velocidade e diagnóstico de rede (não é ferramenta de Test AI para software). Conheça a metodologia P90/P50, privacidade e modo On-Net."
+    />
+    <title>Sobre o TestAi — Medidor de Velocidade, Metodologia e Deploy On-Net</title>
+    <link rel="canonical" href="https://testai-speedtest.vercel.app/sobre-o-testai/" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="TestAi" />
+    <meta
+      property="og:title"
+      content="Sobre o TestAi — Medidor de Velocidade, Metodologia e Deploy On-Net"
+    />
+    <meta
+      property="og:description"
+      content="O que é o TestAi: medidor de velocidade e diagnóstico de rede (não é ferramenta de Test AI para software). Conheça a metodologia P90/P50, privacidade e modo On-Net."
+    />
+    <meta property="og:url" content="https://testai-speedtest.vercel.app/sobre-o-testai/" />
+    <meta property="og:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TestAi — Medidor de Velocidade e Diagnóstico de Rede"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Sobre o TestAi — Medidor de Velocidade, Metodologia e Deploy On-Net"
+    />
+    <meta
+      name="twitter:description"
+      content="O que é o TestAi: medidor de velocidade e diagnóstico de rede (não é ferramenta de Test AI para software). Conheça a metodologia P90/P50, privacidade e modo On-Net."
+    />
+    <meta name="twitter:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Início",
+                "item": "https://testai-speedtest.vercel.app/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Sobre o TestAi",
+                "item": "https://testai-speedtest.vercel.app/sobre-o-testai/"
+              }
+            ]
+          },
+          {
+            "@type": "AboutPage",
+            "name": "Sobre o TestAi — Medidor de Velocidade, Metodologia e Deploy On-Net",
+            "description": "O que é o TestAi: medidor de velocidade e diagnóstico de rede (não é ferramenta de Test AI para software). Conheça a metodologia P90/P50, privacidade e modo On-Net.",
+            "inLanguage": "pt-BR",
+            "url": "https://testai-speedtest.vercel.app/sobre-o-testai/",
+            "mainEntity": {
+              "@type": "WebApplication",
+              "name": "TestAi",
+              "url": "https://testai-speedtest.vercel.app/"
+            }
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/src/styles/content-pages.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="site-brand" href="/">Test<span>Ai</span></a>
+        <a class="header-cta" href="/">Abrir medidor</a>
+      </header>
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Sobre o TestAi</li>
+        </ol>
+      </nav>
+
+      <main class="article-content">
+        <section class="article-hero">
+          <span class="article-eyebrow">SOBRE O PROJETO</span>
+          <h1>O que é o TestAi: medidor de velocidade, metodologia e arquitetura On-Net</h1>
+          <p class="article-lead">
+            O TestAi é uma aplicação web open-source (licença MIT) dedicada ao teste de velocidade da internet e diagnóstico prático de rede — não tem relação com ferramentas de testes automatizados de software com inteligência artificial ("Test AI").
+          </p>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Acessar o medidor TestAi</a>
+            <a class="cta-secondary" href="/internet-rapida-mas-travando/">Ver guias técnicos</a>
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>O que o TestAi mede hoje</h2>
+          <ul>
+            <li><strong>Vazão de download e upload multi-stream:</strong> usa múltiplos fluxos paralelos via HTTP/XHR com ajuste automático de concorrência para no máximo 4 fluxos caso o servidor responda em <span class="mono">http/1.1</span>.</li>
+            <li><strong>Ping ocioso, jitter e latência sob carga (bufferbloat):</strong> envia sondas antes e durante o download e o upload, descontando processamento do servidor via <span class="mono">Server-Timing</span> quando disponível e contabilizando perdas e timeouts.</li>
+            <li><strong>Spike Guard e diagnóstico unificado:</strong> classifica estabilidade considerando ΔRTT, jitter, perda de sondas e picos isolados ou recorrentes sob carga.</li>
+            <li><strong>Consulta de dispositivos e histórico local:</strong> permite consultar limites Wi-Fi por marca/modelo e manter histórico local no navegador com exportação em CSV, JSON, laudo <span class="mono">.TXT</span> e card PNG.</li>
+          </ul>
+          <p>
+            Na configuração padrão, após descartar o aquecimento inicial de <span class="mono">1000 ms</span> (<em>TCP Slow Start</em>), o modo comercial destaca o <strong>P90</strong> e o modo sustentado destaca a mediana (<strong>P50</strong>), preservando ambos e o pico observado no Modo Avançado. Toda leitura depende do método via navegador e do servidor de destino ativo.
+          </p>
+        </section>
+
+        <section class="content-card">
+          <h2>Transparência de dados e conexões externas</h2>
+          <p>
+            O TestAi não possui sistema de contas, login ou scripts de analytics de terceiros; histórico de testes e plano informado permanecem apenas no <span class="mono">localStorage</span> do seu navegador. Ainda assim, na demonstração pública, o navegador realiza requisições de rede para serviços externos necessários ao funcionamento da página:
+          </p>
+          <ul>
+            <li><strong>Cloudflare (<span class="mono">speed.cloudflare.com</span>):</strong> destino padrão Off-Net da demo pública para transferências e sondas de medição.</li>
+            <li><strong>Google Fonts:</strong> carregamento de fontes tipográficas no cabeçalho da página.</li>
+            <li><strong>Wikipedia (EN/PT) e jsDelivr CDN:</strong> consultados apenas quando o usuário pesquisa um smartphone na seção <em>Consulte seu dispositivo</em>, antes da base de referência local.</li>
+          </ul>
+        </section>
+
+        <section class="content-card">
+          <h2>Modo Self-Hosted On-Net em Docker para Provedores (ISPs)</h2>
+          <p>
+            Provedores de internet podem hospedar o TestAi dentro do próprio POP ou próximo ao BNG usando a pilha Docker oficial composta por dois containers:
+          </p>
+          <ul>
+            <li><strong>Container <span class="mono">web</span> (Nginx):</strong> entrega a interface estática, gera <span class="mono">/config.json</span> dinamicamente no boot com identidade white-label (<span class="mono">ISP_NAME</span>, <span class="mono">SERVER_LABEL</span>) e aplica regras de proxy sem buffering nem compressão para <span class="mono">/api/*</span>.</li>
+            <li><strong>Container <span class="mono">api</span> (Node.js em RAM):</strong> executa <span class="mono">/api/ping</span>, <span class="mono">/api/down</span> (buffer de 1 MiB em memória, sem disco), <span class="mono">/api/up</span> (descarte em streaming), <span class="mono">/api/meta</span> e o Looking Glass TCP (<span class="mono">/api/looking-glass</span>) com proteção Anti-SSRF e rate limit por IP.</li>
+            <li><strong>Modo Widget (<span class="mono">?embed=1</span>) e privacidade de indexação:</strong> permite incorporação controlada em Central do Assinante via <span class="mono">ALLOWED_FRAME_ANCESTORS</span>, bloqueia <span class="mono">/metrics</span> na borda pública e mantém a indexação On-Net desativada por padrão (<span class="mono">ROBOTS_ALLOW_INDEX=false</span>).</li>
+          </ul>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Testar minha internet agora</a>
+          </div>
+        </section>
+
+        <section class="related-section" aria-label="Guias técnicos do TestAi">
+          <h2>Guias práticos disponíveis</h2>
+          <div class="related-grid">
+            <a class="related-card" href="/internet-rapida-mas-travando/">
+              <span class="related-card-title">Internet rápida mas travando</span>
+              <span class="related-card-desc">Bufferbloat, ΔRTT, jitter e picos sob carga explicados.</span>
+            </a>
+            <a class="related-card" href="/velocidade-contratada-wifi-lento/">
+              <span class="related-card-title">Wi-Fi lento no plano contratado</span>
+              <span class="related-card-desc">Diferença entre link rate, limite teórico e vazão medida.</span>
+            </a>
+            <a class="related-card" href="/ping-alto-e-lag-em-jogos/">
+              <span class="related-card-title">Ping alto e lag em jogos</span>
+              <span class="related-card-desc">Jitter, perda sob carga e escopo do Looking Glass TCP.</span>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <span>TestAi — Licença MIT · Medição e diagnóstico de rede.</span>
+        <a href="/">Ir para o medidor</a>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F19" />
+    <meta
+      name="description"
+      content="Entenda por que a internet rápida trava em videochamadas e aulas: bufferbloat, latência sob carga (ΔRTT), jitter e picos detectados pelo TestAi."
+    />
+    <title>Internet Rápida mas Travando? Entenda Bufferbloat e Latência sob Carga — TestAi</title>
+    <link rel="canonical" href="https://testai-speedtest.vercel.app/internet-rapida-mas-travando/" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="TestAi" />
+    <meta
+      property="og:title"
+      content="Internet Rápida mas Travando? Entenda Bufferbloat e Latência sob Carga — TestAi"
+    />
+    <meta
+      property="og:description"
+      content="Entenda por que a internet rápida trava em videochamadas e aulas: bufferbloat, latência sob carga (ΔRTT), jitter e picos detectados pelo TestAi."
+    />
+    <meta
+      property="og:url"
+      content="https://testai-speedtest.vercel.app/internet-rapida-mas-travando/"
+    />
+    <meta property="og:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TestAi — Diagnóstico de Bufferbloat e Latência sob Carga"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Internet Rápida mas Travando? Entenda Bufferbloat e Latência sob Carga — TestAi"
+    />
+    <meta
+      name="twitter:description"
+      content="Entenda por que a internet rápida trava em videochamadas e aulas: bufferbloat, latência sob carga (ΔRTT), jitter e picos detectados pelo TestAi."
+    />
+    <meta name="twitter:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Início",
+                "item": "https://testai-speedtest.vercel.app/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Internet rápida mas travando",
+                "item": "https://testai-speedtest.vercel.app/internet-rapida-mas-travando/"
+              }
+            ]
+          },
+          {
+            "@type": "Article",
+            "headline": "Internet rápida mas travando: por que isso acontece e como medir o bufferbloat",
+            "description": "Entenda por que a internet rápida trava em videochamadas e aulas: bufferbloat, latência sob carga (ΔRTT), jitter e picos detectados pelo TestAi.",
+            "inLanguage": "pt-BR",
+            "url": "https://testai-speedtest.vercel.app/internet-rapida-mas-travando/",
+            "mainEntityOfPage": "https://testai-speedtest.vercel.app/internet-rapida-mas-travando/",
+            "image": "https://testai-speedtest.vercel.app/og-cover.png",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "TestAi",
+              "url": "https://testai-speedtest.vercel.app/"
+            }
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/src/styles/content-pages.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="site-brand" href="/">Test<span>Ai</span></a>
+        <a class="header-cta" href="/">Abrir medidor</a>
+      </header>
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Internet rápida mas travando</li>
+        </ol>
+      </nav>
+
+      <main class="article-content">
+        <section class="article-hero">
+          <span class="article-eyebrow">GUIA DE ESTABILIDADE</span>
+          <h1>Internet rápida mas travando: por que isso acontece e como medir o bufferbloat</h1>
+          <p class="article-lead">
+            Bater centenas de megabits por segundo no download não garante videochamadas fluidas ou navegação responsiva. Quando o roteador ou a rede enfileira pacotes sob uso intenso, o atraso dispara e a conexão engasga mesmo com banda de sobra.
+          </p>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Testar minha conexão no TestAi</a>
+            <a class="cta-secondary" href="/ping-alto-e-lag-em-jogos/">Ver guia de ping e jogos</a>
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>O que é bufferbloat e latência sob carga (ΔRTT)</h2>
+          <p>
+            Em repouso, sua conexão pode responder com um <strong>ping ocioso</strong> baixo. Porém, quando alguém inicia um backup na nuvem, atualiza um jogo ou assiste a vídeo em alta definição, o tráfego pode saturar um enlace intermediário — como a fila do roteador Wi-Fi, da ONU/ONT ou do concentrador de acesso.
+          </p>
+          <p>
+            <strong>Bufferbloat</strong> é o acúmulo excessivo de pacotes em filas grandes demais. Em vez de descartar ou priorizar pacotes sensíveis ao tempo, o equipamento segura tudo na fila, elevando o tempo de resposta durante download ou upload máximo. A diferença entre o ping sob carga e o ping em repouso é chamada de <strong>ΔRTT (latência sob carga)</strong>.
+          </p>
+          <div class="tech-note">
+            <strong>Escopo do método de medição:</strong> ping, jitter, perda de sondas e latência sob carga não são valores absolutos da internet inteira — eles dependem do método (sondas HTTP/TLS executadas pelo navegador) e do destino medido (borda externa na demonstração pública ou servidor local On-Net em instâncias de provedores).
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>Como o TestAi avalia estabilidade, jitter e picos sob carga</h2>
+          <p>
+            O TestAi mede a latência antes do tráfego pesado e continua enviando sondas durante as fases de download e upload para expor retenção de fila nos dois sentidos.
+          </p>
+
+          <h3>Limiares práticos observados no diagnóstico</h3>
+          <ul>
+            <li><strong>ΔRTT moderado (≥ 30 ms) ou jitter elevado (&gt; 12 ms):</strong> indica enfileiramento perceptível sob uso intenso, suficiente para causar cortes breves em áudio e vídeo quando outra pessoa usa a rede.</li>
+            <li><strong>ΔRTT severo (≥ 60 ms) ou jitter &gt; 20 ms:</strong> caracteriza retenção forte de fila (bufferbloat), rebaixando a estabilidade para o nível <em>Sensível</em>.</li>
+            <li><strong>Picos isolados e recorrentes (Spike Guard):</strong> um pico isolado leve (+80 a 249 ms) gera nota informativa; já um pico isolado severo (≥ +250 ms acima do ping em repouso) ou picos recorrentes impedem que a conexão receba classificação excelente.</li>
+            <li><strong>Perda e timeout de sondas:</strong> falhas ou timeouts sob carga (por exemplo, perda ≥ 10% ou ≥ 2 timeouts) também rebaixam a estabilidade para evitar uma leitura falsa apenas com os pacotes que sobreviveram.</li>
+          </ul>
+
+          <h3>Qual perfil usar no Modo Avançado</h3>
+          <p>
+            No Modo Simples você já recebe o selo de <strong>Estabilidade</strong> e os indicadores práticos para Videochamadas, Jogos FPS e Streaming 4K. Se quiser investigar oscilações com mais tempo de carga, alterne para o <strong>Modo Avançado</strong> e selecione o perfil <strong>Estabilidade Prolongada (Bufferbloat)</strong>, que aumenta o número de sondas ociosas e a duração de cada fase.
+          </p>
+        </section>
+
+        <section class="content-card">
+          <h2>O que verificar na prática quando a internet trava</h2>
+          <ol>
+            <li><strong>Repita o teste no cabo Ethernet:</strong> se o ΔRTT e o jitter caírem drasticamente no cabo em comparação ao Wi-Fi, o gargalo está na interferência sem fio ou na cobertura do roteador.</li>
+            <li><strong>Verifique uploads em segundo plano:</strong> envio de fotos na nuvem, câmeras de segurança ou torrents costumam saturar o upload e disparar o ping de toda a casa.</li>
+            <li><strong>Avalie QoS / SQM no roteador:</strong> roteadores com gerenciamento ativo de fila (SQM, como fq_codel ou CAKE) limitam o tamanho da fila e mantêm chamadas estáveis mesmo durante downloads.</li>
+            <li><strong>Compare horários diferentes no Histórico local:</strong> os resultados ficam salvos localmente no navegador para você comparar se a variação ocorre apenas em horários de pico.</li>
+          </ol>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Medir latência sob carga agora</a>
+          </div>
+        </section>
+
+        <section class="related-section" aria-label="Guias relacionados">
+          <h2>Próximos passos de diagnóstico</h2>
+          <div class="related-grid">
+            <a class="related-card" href="/velocidade-contratada-wifi-lento/">
+              <span class="related-card-title">Plano contratado não chega no Wi-Fi</span>
+              <span class="related-card-desc">Entenda bandas 2,4/5/6 GHz, link rate, limite do aparelho e P90 vs P50.</span>
+            </a>
+            <a class="related-card" href="/ping-alto-e-lag-em-jogos/">
+              <span class="related-card-title">Ping alto e lag em jogos</span>
+              <span class="related-card-desc">Diferencie jitter, saturação de upload e o papel do Looking Glass TCP.</span>
+            </a>
+            <a class="related-card" href="/sobre-o-testai/">
+              <span class="related-card-title">Sobre o TestAi</span>
+              <span class="related-card-desc">Metodologia real, transparência de dados e arquitetura On-Net para ISPs.</span>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <span>TestAi — Diagnóstico técnico de conexão.</span>
+        <a href="/">Voltar para o medidor</a>
+      </footer>
+    </div>
+  </body>
+</html>

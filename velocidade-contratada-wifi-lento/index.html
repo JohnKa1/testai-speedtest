@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B0F19" />
+    <meta
+      name="description"
+      content="Por que a velocidade contratada não chega no Wi-Fi ou no celular: entenda 2,4/5/6 GHz, link rate vs vazão medida, limite do aparelho e P90 vs P50 no TestAi."
+    />
+    <title>Velocidade Contratada Não Chega no Wi-Fi? Limites de Rede e Aparelho — TestAi</title>
+    <link
+      rel="canonical"
+      href="https://testai-speedtest.vercel.app/velocidade-contratada-wifi-lento/"
+    />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="TestAi" />
+    <meta
+      property="og:title"
+      content="Velocidade Contratada Não Chega no Wi-Fi? Limites de Rede e Aparelho — TestAi"
+    />
+    <meta
+      property="og:description"
+      content="Por que a velocidade contratada não chega no Wi-Fi ou no celular: entenda 2,4/5/6 GHz, link rate vs vazão medida, limite do aparelho e P90 vs P50 no TestAi."
+    />
+    <meta
+      property="og:url"
+      content="https://testai-speedtest.vercel.app/velocidade-contratada-wifi-lento/"
+    />
+    <meta property="og:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TestAi — Diagnóstico de Wi-Fi, Velocidade Contratada e Hardware"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Velocidade Contratada Não Chega no Wi-Fi? Limites de Rede e Aparelho — TestAi"
+    />
+    <meta
+      name="twitter:description"
+      content="Por que a velocidade contratada não chega no Wi-Fi ou no celular: entenda 2,4/5/6 GHz, link rate vs vazão medida, limite do aparelho e P90 vs P50 no TestAi."
+    />
+    <meta name="twitter:image" content="https://testai-speedtest.vercel.app/og-cover.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Início",
+                "item": "https://testai-speedtest.vercel.app/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Velocidade contratada e Wi-Fi lento",
+                "item": "https://testai-speedtest.vercel.app/velocidade-contratada-wifi-lento/"
+              }
+            ]
+          },
+          {
+            "@type": "Article",
+            "headline": "Não chega a velocidade contratada no Wi-Fi: como identificar o gargalo real",
+            "description": "Por que a velocidade contratada não chega no Wi-Fi ou no celular: entenda 2,4/5/6 GHz, link rate vs vazão medida, limite do aparelho e P90 vs P50 no TestAi.",
+            "inLanguage": "pt-BR",
+            "url": "https://testai-speedtest.vercel.app/velocidade-contratada-wifi-lento/",
+            "mainEntityOfPage": "https://testai-speedtest.vercel.app/velocidade-contratada-wifi-lento/",
+            "image": "https://testai-speedtest.vercel.app/og-cover.png",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "TestAi",
+              "url": "https://testai-speedtest.vercel.app/"
+            }
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/src/styles/content-pages.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="site-brand" href="/">Test<span>Ai</span></a>
+        <a class="header-cta" href="/">Abrir medidor</a>
+      </header>
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Velocidade contratada e Wi-Fi lento</li>
+        </ol>
+      </nav>
+
+      <main class="article-content">
+        <section class="article-hero">
+          <span class="article-eyebrow">WI-FI E HARDWARE</span>
+          <h1>Não chega a velocidade contratada no Wi-Fi: como identificar o gargalo real</h1>
+          <p class="article-lead">
+            Contratar 500 Mbps ou 1 Gbps na fibra óptica não significa que qualquer celular ou notebook vai atingir essa taxa pelo Wi-Fi. Antes de concluir falha no provedor, é preciso separar limite do rádio, cabo de rede, hardware do aparelho e método de medição.
+          </p>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Testar velocidade e consultar meu aparelho</a>
+            <a class="cta-secondary" href="/internet-rapida-mas-travando/">Internet rápida mas travando</a>
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>Três números diferentes que costumam ser confundidos</h2>
+          <ul>
+            <li><strong>Velocidade negociada do Wi-Fi (link rate / PHY):</strong> é a taxa bruta de sincronismo entre o aparelho e o roteador exibida nas configurações do sistema. Por causa de cabeçalhos de protocolo, retransmissões e compartilhamento de canal, a vazão real de dados costuma ficar bem abaixo do link rate exibido.</li>
+            <li><strong>Capacidade teórica do hardware:</strong> é o teto de projeto citado em fichas técnicas conforme padrão Wi-Fi (802.11n/ac/ax/be), número de antenas (MIMO) e largura de canal.</li>
+            <li><strong>Vazão efetivamente medida:</strong> é a taxa útil observada durante a transferência HTTP/TLS no navegador até o servidor ativo naquele momento.</li>
+          </ul>
+          <p>
+            Na seção <strong>Consulte seu dispositivo</strong> da página inicial do TestAi, essas três camadas são separadas explicitamente para evitar comparar o teto teórico de laboratório com o resultado real do navegador.
+          </p>
+        </section>
+
+        <section class="content-card">
+          <h2>Bandas Wi-Fi (2,4 GHz, 5 GHz e 6 GHz) e cabos Ethernet</h2>
+          <div class="comparison-table-wrap">
+            <table class="comparison-table">
+              <thead>
+                <tr>
+                  <th>Meio / Faixa</th>
+                  <th>Alcance típico</th>
+                  <th>Limitação comum</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Wi-Fi 2,4 GHz</strong></td>
+                  <td>Maior alcance através de paredes</td>
+                  <td>Canais estreitos e muita interferência; na prática costuma limitar planos acima de 100 Mbps</td>
+                </tr>
+                <tr>
+                  <td><strong>Wi-Fi 5 GHz</strong></td>
+                  <td>Alcance intermediário</td>
+                  <td>Necessário para planos de centenas de megabits; perde sinal rapidamente com várias paredes</td>
+                </tr>
+                <tr>
+                  <td><strong>Wi-Fi 6 GHz (Wi-Fi 6E / Wi-Fi 7)</strong></td>
+                  <td>Curto alcance no mesmo cômodo</td>
+                  <td>Espectro Wi-Fi local mais limpo e largo (não confundir Wi-Fi 6 GHz com rede celular 6G)</td>
+                </tr>
+                <tr>
+                  <td><strong>Cabo Ethernet (Fast vs Gigabit)</strong></td>
+                  <td>Conexão direta ao roteador/ONU</td>
+                  <td>Cabo antigo ou porta 10/100 Mbps trava a medição em torno de ~94 Mbps mesmo em plano Gigabit</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="tech-note">
+            <strong>Atenção à terminologia:</strong> Wi-Fi 6 GHz (presente em aparelhos Wi-Fi 6E e Wi-Fi 7) é uma faixa de frequência de rede local sem fio e não tem qualquer relação com telefonia móvel 5G ou futura 6G celular.
+          </div>
+        </section>
+
+        <section class="content-card">
+          <h2>Por que P90 comercial e P50 sustentado podem dar valores diferentes</h2>
+          <p>
+            Ao medir uma conexão, a velocidade varia ao longo dos segundos. Depois de descartar o aquecimento inicial do protocolo TCP (os primeiros <span class="mono">1000 ms</span> de <em>TCP Slow Start</em>), o TestAi permite operar em dois modos configuráveis:
+          </p>
+          <ul>
+            <li><strong>Modo Comercial (P90):</strong> destaca o percentil 90 das amostras pós-aquecimento. É útil como referência comercial comparável a medidores voltados ao consumidor e capta melhor rajadas iniciais de planos com perfil dinâmico.</li>
+            <li><strong>Modo Sustentado (P50):</strong> destaca a mediana das amostras pós-aquecimento, representando o comportamento típico sustentado ao longo da janela de teste.</li>
+          </ul>
+          <p>
+            Nenhum dos dois indicadores define isoladamente e de forma universal a "velocidade real" de qualquer conexão. Por isso, no <strong>Modo Avançado</strong> do TestAi, o usuário e o técnico visualizam juntos o valor principal, a mediana sustentada (P50), o pico observado e a curva completa de amostras. Além disso, o resultado sempre depende do método HTTP/TLS e do destino ativo (borda externa na demo pública ou servidor On-Net do provedor).
+          </p>
+          <div class="cta-box">
+            <a class="cta-primary" href="/">Comparar com meu plano contratado</a>
+          </div>
+        </section>
+
+        <section class="related-section" aria-label="Guias relacionados">
+          <h2>Continue investigando sua rede</h2>
+          <div class="related-grid">
+            <a class="related-card" href="/internet-rapida-mas-travando/">
+              <span class="related-card-title">Internet rápida mas travando</span>
+              <span class="related-card-desc">Como o bufferbloat derruba chamadas mesmo com boa velocidade.</span>
+            </a>
+            <a class="related-card" href="/ping-alto-e-lag-em-jogos/">
+              <span class="related-card-title">Ping alto e lag em jogos</span>
+              <span class="related-card-desc">Entenda ping ocioso, jitter, perda de sondas e rota até o servidor.</span>
+            </a>
+            <a class="related-card" href="/sobre-o-testai/">
+              <span class="related-card-title">Sobre o TestAi</span>
+              <span class="related-card-desc">Conheça o projeto, a privacidade e o deploy On-Net para provedores.</span>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <span>TestAi — Diagnóstico técnico de conexão.</span>
+        <a href="/">Voltar para o medidor</a>
+      </footer>
+    </div>
+  </body>
+</html>

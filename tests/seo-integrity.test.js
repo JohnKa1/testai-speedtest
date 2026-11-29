@@ -7,12 +7,21 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { build as viteBuild } from 'vite';
 
-import { createTestAiSeoPlugin, resolveDeployProfile } from '../vite.config.js';
+import {
+  buildViteConfig,
+  getRollupInputs,
+  PUBLIC_SEO_PAGES,
+  resolveDeployProfile,
+} from '../vite.config.js';
 import { shouldBypassPwaCache } from '../src/services/pwa.js';
 import { applyEmbedMode } from '../src/utils/embed-mode.js';
 
 const ROOT_DIR = process.cwd();
 const PUBLIC_URL = 'https://testai-speedtest.vercel.app/';
+const EXPECTED_CANONICAL_URLS = [
+  PUBLIC_URL,
+  ...PUBLIC_SEO_PAGES.map((slug) => `${PUBLIC_URL}${slug}/`),
+];
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function readUtf8(...segments) {
@@ -191,7 +200,7 @@ test('SEO Fase 2A: robots.txt, sitemap.xml e 404.html seguem contrato técnico e
 
   const sitemap = readUtf8('public', 'sitemap.xml');
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(locs, [PUBLIC_URL]);
+  assert.deepEqual(locs, EXPECTED_CANONICAL_URLS);
 
   const notFoundHtml = readUtf8('public', '404.html');
   assert.match(notFoundHtml, /<meta\s+name="robots"\s+content="noindex"\s*\/?>/i);
@@ -208,48 +217,192 @@ test('Separação comportamental de perfis: resolveDeployProfile e builds Vite r
   assert.equal(resolveDeployProfile(undefined, undefined), 'onnet');
   assert.equal(resolveDeployProfile('qualquer-coisa', 'public'), 'onnet');
 
+  assert.deepEqual(Object.keys(getRollupInputs('onnet', ROOT_DIR)), ['main']);
+  assert.deepEqual(Object.keys(getRollupInputs('public', ROOT_DIR)), [
+    'main',
+    ...PUBLIC_SEO_PAGES,
+  ]);
+
   const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'testai-profile-'));
   const publicOut = path.join(tmpBase, 'dist-public');
   const onnetOut = path.join(tmpBase, 'dist-onnet');
 
+  // Simula contaminação prévia no diretório de saída On-Net para validar limpeza obrigatória
+  fs.mkdirSync(path.join(onnetOut, 'sobre-o-testai'), { recursive: true });
+  fs.writeFileSync(path.join(onnetOut, 'sobre-o-testai', 'index.html'), '<html>stale</html>');
+  fs.writeFileSync(path.join(onnetOut, 'sitemap.xml'), '<urlset/>');
+
   try {
+    const publicCfg = buildViteConfig(resolveDeployProfile(undefined, 'public'), {
+      rootDir: ROOT_DIR,
+      outDir: publicOut,
+    });
     await viteBuild({
       root: ROOT_DIR,
       configFile: false,
-      base: './',
-      mode: 'public',
       logLevel: 'silent',
-      plugins: [createTestAiSeoPlugin(resolveDeployProfile(undefined, 'public'))],
-      build: { outDir: publicOut, emptyOutDir: true },
+      ...publicCfg,
     });
 
+    const onnetCfg = buildViteConfig(resolveDeployProfile(undefined, 'onnet'), {
+      rootDir: ROOT_DIR,
+      outDir: onnetOut,
+    });
     await viteBuild({
       root: ROOT_DIR,
       configFile: false,
-      base: './',
-      mode: 'onnet',
       logLevel: 'silent',
-      plugins: [createTestAiSeoPlugin(resolveDeployProfile(undefined, 'onnet'))],
-      build: { outDir: onnetOut, emptyOutDir: true },
+      ...onnetCfg,
     });
 
-    // Perfil PUBLIC
+    // Perfil PUBLIC: home + 4 páginas estáticas + assets + sitemap com 5 URLs
     const pubHtml = fs.readFileSync(path.join(publicOut, 'index.html'), 'utf8');
     const pubRobots = fs.readFileSync(path.join(publicOut, 'robots.txt'), 'utf8');
     assert.ok(pubHtml.includes('rel="canonical"'));
     assert.ok(pubHtml.includes('application/ld+json'));
+    assert.equal((pubHtml.match(/<details\b/g) || []).length, 2);
+    assert.ok(pubHtml.includes('class="footer-nav"'));
+    for (const slug of PUBLIC_SEO_PAGES) {
+      assert.ok(pubHtml.includes(`href="/${slug}/"`), `Home pública deve linkar para /${slug}/`);
+      assert.equal(
+        fs.existsSync(path.join(publicOut, slug, 'index.html')),
+        true,
+        `dist public deve gerar ${slug}/index.html`,
+      );
+    }
     assert.match(pubRobots, /Allow:\s*\//);
     assert.match(pubRobots, /Sitemap:\s*https:\/\/testai-speedtest\.vercel\.app\/sitemap\.xml/);
     assert.equal(fs.existsSync(path.join(publicOut, 'sitemap.xml')), true);
+    const pubSitemap = fs.readFileSync(path.join(publicOut, 'sitemap.xml'), 'utf8');
+    const pubLocs = [...pubSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(pubLocs, EXPECTED_CANONICAL_URLS);
     assert.equal(fs.existsSync(path.join(publicOut, 'og-cover.png')), true);
     assert.equal(fs.existsSync(path.join(publicOut, '404.html')), true);
 
-    // Perfil ONNET
+    // Validação profunda de cada página da Camada 2 no artefato final (dist-public)
+    const seenTitles = new Set();
+    const seenDescriptions = new Set();
+    const expectedBreadcrumbNames = {
+      'internet-rapida-mas-travando': 'Internet rápida mas travando',
+      'velocidade-contratada-wifi-lento': 'Velocidade contratada e Wi-Fi lento',
+      'ping-alto-e-lag-em-jogos': 'Ping alto e lag em jogos',
+      'sobre-o-testai': 'Sobre o TestAi',
+    };
+
+    for (const slug of PUBLIC_SEO_PAGES) {
+      const pageHtml = fs.readFileSync(path.join(publicOut, slug, 'index.html'), 'utf8');
+      const expectedCanonical = `${PUBLIC_URL}${slug}/`;
+
+      const titleMatch = pageHtml.match(/<title>([\s\S]*?)<\/title>/i);
+      assert.ok(titleMatch && titleMatch[1].trim().length > 15);
+      assert.equal(seenTitles.has(titleMatch[1].trim()), false, `Title duplicado em ${slug}`);
+      seenTitles.add(titleMatch[1].trim());
+
+      const descMatch = pageHtml.match(/<meta\s+name="description"\s+content="([^"]+)"/i);
+      assert.ok(descMatch && descMatch[1].trim().length > 40);
+      assert.equal(seenDescriptions.has(descMatch[1].trim()), false, `Description duplicada em ${slug}`);
+      seenDescriptions.add(descMatch[1].trim());
+
+      const escapedCanonical = expectedCanonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      assert.match(
+        pageHtml,
+        new RegExp(`<link\\s+rel="canonical"\\s+href="${escapedCanonical}"`, 'i'),
+        `${slug} deve ter canonical exato`,
+      );
+      assert.match(
+        pageHtml,
+        new RegExp(`<meta\\s+property="og:url"\\s+content="${escapedCanonical}"`, 'i'),
+        `${slug} deve ter og:url exato`,
+      );
+      assert.match(
+        pageHtml,
+        /<meta\s+property="og:image"\s+content="https:\/\/testai-speedtest\.vercel\.app\/og-cover\.png"/i,
+      );
+      assert.match(
+        pageHtml,
+        /<meta\s+name="twitter:image"\s+content="https:\/\/testai-speedtest\.vercel\.app\/og-cover\.png"/i,
+      );
+
+      // Único <h1>, hierarquia <h2>, zero scripts executáveis, zero referências a src/, conteúdo visível
+      assert.equal((pageHtml.match(/<h1\b/g) || []).length, 1, `${slug} deve ter exatamente 1 <h1>`);
+      assert.ok((pageHtml.match(/<h2\b/g) || []).length >= 2, `${slug} deve ter >= 2 <h2>`);
+      const nonLdScripts = [...pageHtml.matchAll(/<script\b([^>]*)>/gi)].filter(
+        (m) => !/type=["']application\/ld\+json["']/i.test(m[1]),
+      );
+      assert.equal(nonLdScripts.length, 0, `${slug} não deve depender de <script> executável`);
+      assert.equal(/\/src\/|\bsrc\//i.test(pageHtml), false, `${slug} não deve referenciar src/ no dist`);
+      assert.equal(/class=["'][^"']*\bhidden\b/i.test(pageHtml), false, `${slug} não deve conter classes hidden`);
+      assert.ok(pageHtml.includes('href="/"'), `${slug} deve conter CTA para /`);
+
+      // Todos os links locais de CSS/ícones apontam para arquivos existentes em dist-public
+      const assetHrefs = [...pageHtml.matchAll(/<link[^>]+href="(\/(?:assets|icons)\/[^"]+)"/gi)].map(
+        (m) => m[1],
+      );
+      assert.ok(
+        assetHrefs.some((h) => h.startsWith('/assets/') && h.endsWith('.css')),
+        `${slug} deve referenciar bundle CSS empacotado em /assets/`,
+      );
+      for (const assetHref of assetHrefs) {
+        const diskAsset = path.join(publicOut, assetHref.replace(/^\//, ''));
+        assert.equal(
+          fs.existsSync(diskAsset),
+          true,
+          `Asset ${assetHref} referenciado em ${slug} deve existir em dist-public`,
+        );
+      }
+
+      // Breadcrumb visível + JSON-LD semântico sem campos fictícios
+      const breadcrumbMatch = pageHtml.match(
+        /<nav\s+class="breadcrumb"\s+aria-label="Breadcrumb">([\s\S]*?)<\/nav>/i,
+      );
+      assert.ok(breadcrumbMatch, `${slug} deve conter breadcrumb visível`);
+      assert.ok(breadcrumbMatch[1].includes('href="/"'));
+      assert.ok(breadcrumbMatch[1].includes(expectedBreadcrumbNames[slug]));
+
+      const ldMatch = pageHtml.match(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i);
+      assert.ok(ldMatch, `${slug} deve conter JSON-LD`);
+      const ld = JSON.parse(ldMatch[1]);
+      assert.equal(ld['@context'], 'https://schema.org');
+      assert.ok(Array.isArray(ld['@graph']));
+      const bc = ld['@graph'].find((item) => item['@type'] === 'BreadcrumbList');
+      assert.ok(bc && Array.isArray(bc.itemListElement) && bc.itemListElement.length === 2);
+      assert.equal(bc.itemListElement[0].name, 'Início');
+      assert.equal(bc.itemListElement[0].item, PUBLIC_URL);
+      assert.equal(bc.itemListElement[1].name, expectedBreadcrumbNames[slug]);
+      assert.equal(bc.itemListElement[1].item, expectedCanonical);
+
+      const expectedPageType = slug === 'sobre-o-testai' ? 'AboutPage' : 'Article';
+      const pageEntity = ld['@graph'].find((item) => item['@type'] === expectedPageType);
+      assert.ok(pageEntity, `${slug} deve conter entidade JSON-LD ${expectedPageType}`);
+      assert.equal('datePublished' in pageEntity, false);
+      assert.equal('dateModified' in pageEntity, false);
+      assert.equal('author' in pageEntity, false);
+      assert.equal('aggregateRating' in pageEntity, false);
+      assert.equal('review' in pageEntity, false);
+    }
+
+    // Perfil ONNET: apenas home sem links/páginas editoriais, sem sitemap/og-cover, com limpeza prévia
     const onHtml = fs.readFileSync(path.join(onnetOut, 'index.html'), 'utf8');
     const onRobots = fs.readFileSync(path.join(onnetOut, 'robots.txt'), 'utf8');
     assert.equal(onHtml.includes('testai-speedtest.vercel.app'), false);
     assert.equal(onHtml.includes('rel="canonical"'), false);
     assert.equal(onHtml.includes('application/ld+json'), false);
+    assert.equal(onHtml.includes('footer-nav'), false);
+    assert.equal((onHtml.match(/<details\b/g) || []).length, 2);
+    for (const slug of PUBLIC_SEO_PAGES) {
+      assert.equal(onHtml.includes(slug), false, `Home On-Net não deve conter link para ${slug}`);
+      assert.equal(
+        fs.existsSync(path.join(onnetOut, slug)),
+        false,
+        `dist On-Net não deve conter diretório ${slug}`,
+      );
+    }
+    const onAssets = fs.readdirSync(path.join(onnetOut, 'assets'));
+    assert.equal(
+      onAssets.some((f) => f.includes('content-pages')),
+      false,
+      'dist On-Net não deve empacotar CSS da Camada 2',
+    );
     assert.match(onRobots, /^User-agent:\s*\*\r?\nDisallow:\s*\/\r?\n?$/);
     assert.equal(fs.existsSync(path.join(onnetOut, 'sitemap.xml')), false);
     assert.equal(fs.existsSync(path.join(onnetOut, 'og-cover.png')), false);
@@ -257,6 +410,24 @@ test('Separação comportamental de perfis: resolveDeployProfile e builds Vite r
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+});
+
+test('CSS da Camada 2 respeita tokens.css, fonte >= 13px e preserva 8 parciais em main.css', () => {
+  const mainCss = readUtf8('src', 'styles', 'main.css');
+  const importMatches = mainCss.match(/@import\s+['"][^'"]+['"];/g) || [];
+  assert.equal(importMatches.length, 8, 'main.css deve manter exatamente 8 imports modulares');
+  assert.equal(mainCss.includes('content-pages.css'), false);
+
+  const contentCss = readUtf8('src', 'styles', 'content-pages.css');
+  assert.match(contentCss, /@import\s+'\.\/tokens\.css';/);
+  assert.equal(
+    /#[0-9a-fA-F]{3,8}|rgba?\(/.test(contentCss),
+    false,
+    'content-pages.css não deve conter hexadecimais ou rgba() fora de tokens.css',
+  );
+  const smallFontRegex =
+    /font-size:\s*(?:0?\.[0-7]\d*rem|0?\.8(?:0\d*|1[0-1]\d*|12[0-4]?)?rem|(?:[0-9]|1[0-2])(?:\.\d+)?px)/;
+  assert.equal(smallFontRegex.test(contentCss), false, 'content-pages.css não deve usar fonte < 13px');
 });
 
 test('Service Worker: bypass de robots/sitemap/404/?embed=*, sem cache de 404/500 e sem fallback HTML em rotas inválidas', async () => {
@@ -270,6 +441,10 @@ test('Service Worker: bypass de robots/sitemap/404/?embed=*, sem cache de 404/50
     { url: `${origin}/?embed=1`, method: 'GET', mode: 'navigate' },
     { url: `${origin}/?embed=true`, method: 'GET', mode: 'navigate' },
     { url: `${origin}/?tema=escuro&embed=1`, method: 'GET' },
+    { url: `${origin}/internet-rapida-mas-travando/`, method: 'GET', mode: 'navigate' },
+    { url: `${origin}/velocidade-contratada-wifi-lento/`, method: 'GET', mode: 'navigate' },
+    { url: `${origin}/ping-alto-e-lag-em-jogos/`, method: 'GET', mode: 'navigate' },
+    { url: `${origin}/sobre-o-testai/`, method: 'GET', mode: 'navigate' },
     { url: `${origin}/rota-inexistente`, method: 'GET', mode: 'navigate' },
   ];
 
