@@ -139,6 +139,7 @@ test('veredito humanizado remove notação técnica (Δ) no Modo Simples preserv
     'A conexão entregou 520.0 Mbps de download (P90) e 260.0 Mbps de upload (P90) com baixa latência ociosa (10 ms) e mínima variação sob saturação (Δ +0 ms ↓ / Δ +0 ms ↑).'
   );
   assert.equal(cleanMsg.includes('Δ'), false);
+  assert.equal(cleanMsg.includes('(P90)'), false);
   assert.match(cleanMsg, /sem aumento de latência durante download e upload/);
 
   const isolatedSpikeMsg = humanizeSimpleVerdictSummary(
@@ -285,7 +286,7 @@ test('tipografia tabular no placar principal e separação inteiro/decimal', () 
 });
 
 test('ícones SVG inline via createElementNS (zero externo/innerHTML) e barras de folga distintas nos selos de uso', () => {
-  for (const name of ['play', 'refresh', 'stop', 'share', 'copy', 'check', 'gamepad', 'video', 'tv']) {
+  for (const name of ['play', 'refresh', 'stop', 'share', 'whatsapp', 'copy', 'check', 'gamepad', 'video', 'tv']) {
     assert.ok(Array.isArray(SVG_ICON_REGISTRY[name]) && SVG_ICON_REGISTRY[name].length > 0);
   }
 

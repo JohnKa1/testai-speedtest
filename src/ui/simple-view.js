@@ -72,6 +72,7 @@ export function humanizeSimpleVerdictSummary(summary) {
 
   out = out.replace(/Δ\s*\+(\d+)\s*ms/g, 'aumento de +$1 ms');
   out = out.replace(/Δ\s*N\/D/g, 'variação indisponível');
+  out = out.replace(/\s*\(P(?:90|50)\)/gi, '');
 
   return out;
 }

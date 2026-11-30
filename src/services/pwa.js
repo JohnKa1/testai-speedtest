@@ -270,6 +270,23 @@ export function setupInstallPrompt({
     hideButton();
   };
 
+  /** @param {any} event */
+  const handleDisplayModeChange = (event) => {
+    if (event?.matches) {
+      deferredPrompt = null;
+      hideButton();
+    }
+  };
+
+  let standaloneMql = null;
+  try {
+    if (win && typeof win.matchMedia === 'function') {
+      standaloneMql = win.matchMedia('(display-mode: standalone)');
+    }
+  } catch {
+    standaloneMql = null;
+  }
+
   const handleButtonClick = () => {
     triggerInstall();
   };
@@ -277,6 +294,10 @@ export function setupInstallPrompt({
   if (win && typeof win.addEventListener === 'function') {
     win.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     win.addEventListener('appinstalled', handleAppInstalled);
+  }
+
+  if (standaloneMql && typeof standaloneMql.addEventListener === 'function') {
+    standaloneMql.addEventListener('change', handleDisplayModeChange);
   }
 
   if (installBtn && typeof installBtn.addEventListener === 'function') {
@@ -287,6 +308,9 @@ export function setupInstallPrompt({
     if (win && typeof win.removeEventListener === 'function') {
       win.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       win.removeEventListener('appinstalled', handleAppInstalled);
+    }
+    if (standaloneMql && typeof standaloneMql.removeEventListener === 'function') {
+      standaloneMql.removeEventListener('change', handleDisplayModeChange);
     }
     if (installBtn && typeof installBtn.removeEventListener === 'function') {
       installBtn.removeEventListener('click', handleButtonClick);

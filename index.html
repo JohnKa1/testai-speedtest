@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0B0F19" />
+    <meta name="theme-color" content="#050608" />
     <meta
       name="description"
       content="Teste a velocidade real da sua internet com o TestAi: download, upload, ping, jitter, bufferbloat e limite de Wi-Fi do seu aparelho, sem rastreamento."
@@ -66,7 +66,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles/main.css" />
@@ -144,10 +144,10 @@
           <div class="control-group">
             <label class="control-label" for="profileSelect">Perfil de medição</label>
             <select id="profileSelect" class="control-select">
-              <option value="light">Econômico / Sondagem Rápida (&lt; 100 Mbps ou 4G/5G)</option>
-              <option value="standard" selected>Padrão Adaptativo (100 Mbps – 1 Gbps)</option>
-              <option value="multigig">Alta Capacidade (1 Gbps – 2,5 Gbps+)</option>
-              <option value="stability">Estabilidade Prolongada (Bufferbloat)</option>
+              <option value="light">Econômico / Sondagem Rápida (até 100 Mbps ou 4G/5G)</option>
+              <option value="standard" selected>Padrão Adaptativo (de 100 Mbps a 1 Gbps)</option>
+              <option value="multigig">Alta Capacidade (de 1 Gbps a 2,5 Gbps ou mais)</option>
+              <option value="stability">Estabilidade Prolongada (foco em Bufferbloat)</option>
             </select>
           </div>
 
@@ -238,39 +238,88 @@
               <span class="phase-badge" id="simplePhaseLabel">Aguardando</span>
             </div>
 
+            <div class="simple-speed-readout">
+              <span class="simple-speed-number" id="simpleCurrentSpeed"
+                ><span class="speed-int">0</span><span class="speed-dec">,0</span></span
+              >
+              <span class="simple-speed-unit" id="simpleSpeedUnit">Mbps</span>
+            </div>
+
             <div class="simple-speed-stage" id="simpleSpeedStage" data-gauge-tone="idle" style="--pct: 0">
               <svg
                 class="simple-gauge-svg"
                 id="simpleGaugeSvg"
-                viewBox="0 0 320 176"
+                viewBox="0 0 420 74"
                 aria-hidden="true"
                 focusable="false"
               >
+                <defs>
+                  <linearGradient id="gaugeTrackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-track-edge" />
+                    <stop offset="50%" class="gauge-stop-track-mid" />
+                    <stop offset="100%" class="gauge-stop-track-edge" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradIdle" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-idle-start" />
+                    <stop offset="100%" class="gauge-stop-idle-end" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradDown" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-down-start" />
+                    <stop offset="100%" class="gauge-stop-down-end" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradUp" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-up-start" />
+                    <stop offset="100%" class="gauge-stop-up-end" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradOk" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-ok-start" />
+                    <stop offset="100%" class="gauge-stop-ok-end" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradWarn" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-warn-start" />
+                    <stop offset="100%" class="gauge-stop-warn-end" />
+                  </linearGradient>
+                  <linearGradient id="gaugeGradBad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" class="gauge-stop-bad-start" />
+                    <stop offset="100%" class="gauge-stop-bad-end" />
+                  </linearGradient>
+                </defs>
+                <path
+                  class="simple-gauge-groove"
+                  d="M 24 58 Q 210 6 396 58"
+                  pathLength="100"
+                />
                 <path
                   class="simple-gauge-track"
-                  d="M 24 158 A 136 136 0 0 1 296 158"
+                  d="M 24 58 Q 210 6 396 58"
+                  pathLength="100"
+                />
+                <path
+                  class="simple-gauge-arc-glow"
+                  d="M 24 58 Q 210 6 396 58"
                   pathLength="100"
                 />
                 <path
                   class="simple-gauge-arc"
                   id="simpleGaugeArc"
-                  d="M 24 158 A 136 136 0 0 1 296 158"
+                  d="M 24 58 Q 210 6 396 58"
                   pathLength="100"
                 />
+                <g class="simple-gauge-ticks">
+                  <line x1="24" y1="63" x2="24" y2="67" />
+                  <line x1="117" y1="44" x2="117" y2="48" />
+                  <line x1="210" y1="38" x2="210" y2="43" />
+                  <line x1="303" y1="44" x2="303" y2="48" />
+                  <line x1="396" y1="63" x2="396" y2="67" />
+                </g>
                 <circle
                   class="simple-gauge-target hidden"
                   id="simpleGaugeTargetMarker"
-                  cx="160"
-                  cy="22"
-                  r="5"
+                  cx="210"
+                  cy="32"
+                  r="4.5"
                 />
               </svg>
-              <div class="simple-speed-readout">
-                <span class="simple-speed-number" id="simpleCurrentSpeed"
-                  ><span class="speed-int">0</span><span class="speed-dec">,0</span></span
-                >
-                <span class="simple-speed-unit" id="simpleSpeedUnit">Mbps</span>
-              </div>
               <div class="simple-gauge-scale" aria-hidden="true">
                 <span class="gauge-scale-min">0</span>
                 <span class="gauge-scale-max" id="simpleGaugeMaxLabel">1,2 Gbps</span>
@@ -281,6 +330,57 @@
               Toque no botão abaixo para medir download, upload, ping e estabilidade real.
             </p>
             <p class="simple-plan-ref hidden" id="simplePlanRef" aria-live="polite"></p>
+
+            <!-- RESUMO SIMPLIFICADO DE 4 INDICADORES -->
+            <div class="simple-summary-grid">
+              <div class="simple-stat is-empty">
+                <span
+                  class="simple-stat-label"
+                  tabindex="0"
+                  data-tip="Velocidade real de download medida na sua conexão; o pico aparece abaixo como referência máxima atingida."
+                >
+                  Download
+                </span>
+                <span class="simple-stat-value mono" id="simpleDownloadVal">—</span>
+                <span class="simple-stat-sub" id="simpleDownloadAvg">Pico: —</span>
+              </div>
+
+              <div class="simple-stat is-empty">
+                <span
+                  class="simple-stat-label"
+                  tabindex="0"
+                  data-tip="Velocidade real de envio (upload) medida na sua conexão; o pico aparece abaixo como referência máxima atingida."
+                >
+                  Upload
+                </span>
+                <span class="simple-stat-value mono" id="simpleUploadVal">—</span>
+                <span class="simple-stat-sub" id="simpleUploadAvg">Pico: —</span>
+              </div>
+
+              <div class="simple-stat is-empty">
+                <span
+                  class="simple-stat-label"
+                  tabindex="0"
+                  data-tip="Tempo de resposta da rede sem tráfego concorrente (quanto menor, melhor)."
+                >
+                  Ping
+                </span>
+                <span class="simple-stat-value mono" id="simplePingVal">—</span>
+                <span class="simple-stat-sub">ms em repouso</span>
+              </div>
+
+              <div class="simple-stat is-empty">
+                <span
+                  class="simple-stat-label"
+                  tabindex="0"
+                  data-tip="Avalia variação de atraso sob uso intenso e jitter (bufferbloat)."
+                >
+                  Estabilidade
+                </span>
+                <span class="simple-stat-value" id="simpleStabilityVal">—</span>
+                <span class="simple-stat-sub" id="simpleStabilitySub">Sob uso intenso</span>
+              </div>
+            </div>
 
             <div class="simple-cta-row">
               <button type="button" id="startBtnSimple" class="btn-primary btn-hero">
@@ -315,13 +415,12 @@
                   aria-hidden="true"
                   focusable="false"
                 >
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+                  <path
+                    d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"
+                  />
                 </svg>
-                <span class="btn-label">Compartilhar Resultado</span>
+                <span class="btn-label">Compartilhar no WhatsApp</span>
               </button>
               <button type="button" id="copySummaryBtn" class="btn-secondary hidden">
                 <svg
@@ -361,57 +460,6 @@
                   aria-label="Plano contratado em Mbps (opcional)"
                 />
                 <span class="simple-plan-unit mono">Mbps</span>
-              </div>
-            </div>
-
-            <!-- RESUMO SIMPLIFICADO DE 4 INDICADORES -->
-            <div class="simple-summary-grid">
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Velocidade principal de download conforme o modo ativo (P90 comercial ou P50 sustentado, após o aquecimento TCP); o pico aparece como referência secundária."
-                >
-                  Download
-                </span>
-                <span class="simple-stat-value mono" id="simpleDownloadVal">—</span>
-                <span class="simple-stat-sub" id="simpleDownloadAvg">Pico: —</span>
-              </div>
-
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Velocidade principal de upload conforme o modo ativo (P90 comercial ou P50 sustentado, após o aquecimento TCP); o pico aparece como referência secundária."
-                >
-                  Upload
-                </span>
-                <span class="simple-stat-value mono" id="simpleUploadVal">—</span>
-                <span class="simple-stat-sub" id="simpleUploadAvg">Pico: —</span>
-              </div>
-
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Tempo de resposta da rede sem tráfego concorrente (quanto menor, melhor)."
-                >
-                  Ping
-                </span>
-                <span class="simple-stat-value mono" id="simplePingVal">—</span>
-                <span class="simple-stat-sub">ms em repouso</span>
-              </div>
-
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Avalia variação de atraso sob uso intenso e jitter (bufferbloat)."
-                >
-                  Estabilidade
-                </span>
-                <span class="simple-stat-value" id="simpleStabilityVal">—</span>
-                <span class="simple-stat-sub" id="simpleStabilitySub">Sob uso intenso</span>
               </div>
             </div>
           </div>
@@ -462,10 +510,6 @@
                 aria-label="Histórico recente de testes"
               >
                 <div class="recent-history-header">
-                  <div>
-                    <h2>Histórico Recente</h2>
-                    <p class="card-hint">Últimos 10 testes salvos localmente neste navegador.</p>
-                  </div>
                   <div class="recent-history-actions">
                     <button type="button" class="btn-secondary" id="recentExportCsvBtn" disabled>
                       Exportar CSV
@@ -930,10 +974,6 @@
           </summary>
           <div class="disclosure-body">
             <section class="device-card" aria-label="Consulte seu dispositivo">
-              <div class="diag-top-row">
-                <h2>Consulte seu dispositivo</h2>
-              </div>
-
               <!-- SELEÇÃO DE MARCA (GRADE 2x4 / 4x2 COM RÁDIOS NATIVOS) -->
               <div class="device-step-block" id="deviceBrandStep">
                 <span class="sr-only" id="deviceBrandStatus" role="status" aria-live="polite"></span>

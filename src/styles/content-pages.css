@@ -24,8 +24,10 @@ body {
   min-height: 100vh;
   background-color: var(--bg-0);
   background-image:
+    radial-gradient(var(--grid-dot) 1px, transparent 1px),
     radial-gradient(40% 30% at 15% 10%, var(--bg-glow-1), transparent 70%),
     radial-gradient(35% 30% at 85% 15%, var(--bg-glow-2), transparent 70%);
+  background-size: 28px 28px, 100% 100%, 100% 100%;
   color: var(--text-1);
   font-family: var(--font);
   font-size: var(--fs-body);
@@ -65,7 +67,7 @@ body {
 }
 
 .site-brand span {
-  color: var(--brand);
+  color: var(--accent-cyan);
 }
 
 .site-brand-tag {
@@ -130,7 +132,7 @@ body {
 
 .article-hero {
   background: var(--surface-1);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
   padding: clamp(var(--sp-4), 3vw, var(--sp-6));
   display: flex;
@@ -145,7 +147,7 @@ body {
   font-weight: 700;
   color: var(--info);
   background: var(--info-bg);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--info-line);
   border-radius: var(--r-pill);
   padding: var(--sp-1) var(--sp-3);
 }
@@ -183,10 +185,11 @@ body {
   font-size: var(--fs-body);
   font-weight: 800;
   text-decoration: none;
+  transition: filter var(--dur-fast) var(--ease-noc);
 }
 
 .cta-primary:hover {
-  opacity: 0.92;
+  filter: brightness(1.06);
 }
 
 .cta-secondary {
@@ -202,10 +205,12 @@ body {
   font-size: var(--fs-label);
   font-weight: 700;
   text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-noc), border-color var(--dur-fast) var(--ease-noc);
 }
 
 .cta-secondary:hover {
   background: var(--surface-hover);
+  border-color: var(--line-strong);
 }
 
 .article-content {

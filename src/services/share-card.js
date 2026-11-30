@@ -252,66 +252,74 @@ function resolveToneColor(tone) {
   if (tone === 'good') return '#10B981';
   if (tone === 'warning') return '#F59E0B';
   if (tone === 'danger') return '#EF4444';
-  return '#F8FAFC';
+  return '#FAFAFA';
 }
 
 function drawHeroMetricCard(ctx, opts) {
   const { x, y, width, height, title, numberText, showUnit, subText, accentColor, borderColor } =
     opts;
 
-  drawRoundedRect(ctx, x, y, width, height, 28);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+  drawRoundedRect(ctx, x, y, width, height, 20);
+  ctx.fillStyle = 'rgba(16, 19, 27, 0.88)';
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
 
-  // Barra superior de destaque
-  drawRoundedRect(ctx, x + 28, y + 24, 56, 6, 3);
+  // Filete especular de vidro na borda superior
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.fillRect(x + 24, y + 1, width - 48, 1);
+
+  // Barra superior minimalista de destaque
+  drawRoundedRect(ctx, x + 28, y + 24, 48, 4, 2);
   ctx.fillStyle = accentColor;
   ctx.fill();
 
   ctx.textAlign = 'left';
   ctx.fillStyle = accentColor;
-  ctx.font = '700 22px Inter, system-ui, sans-serif';
-  ctx.fillText(title, x + 28, y + 70);
+  ctx.font = '700 20px Inter, system-ui, sans-serif';
+  ctx.fillText(title, x + 28, y + 68);
 
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FAFAFA';
   ctx.font = '800 84px "JetBrains Mono", monospace';
   ctx.fillText(numberText, x + 28, y + 178);
 
   if (showUnit) {
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '600 26px Inter, system-ui, sans-serif';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '600 24px Inter, system-ui, sans-serif';
     ctx.fillText('Mbps', x + 28, y + 224);
   }
 
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '500 22px Inter, system-ui, sans-serif';
-  ctx.fillText(subText, x + 28, y + height - 34);
+  ctx.fillStyle = '#A1A1AA';
+  ctx.font = '500 21px Inter, system-ui, sans-serif';
+  ctx.fillText(subText, x + 28, y + height - 32);
 }
 
 function drawQualityCard(ctx, opts) {
-  const { x, y, width, height, label, valueText, subText = '', valueColor = '#F8FAFC' } = opts;
+  const { x, y, width, height, label, valueText, subText = '', valueColor = '#FAFAFA' } = opts;
 
-  drawRoundedRect(ctx, x, y, width, height, 22);
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.68)';
+  drawRoundedRect(ctx, x, y, width, height, 16);
+  ctx.fillStyle = 'rgba(16, 19, 27, 0.88)';
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
   ctx.stroke();
 
+  // Filete especular de vidro na borda superior
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(x + 20, y + 1, width - 40, 1);
+
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '600 20px Inter, system-ui, sans-serif';
-  ctx.fillText(label, x + 28, y + 48);
+  ctx.fillStyle = '#A1A1AA';
+  ctx.font = '600 18px Inter, system-ui, sans-serif';
+  ctx.fillText(label, x + 28, y + 46);
 
   ctx.fillStyle = valueColor;
   ctx.font = '700 38px "JetBrains Mono", monospace';
   ctx.fillText(valueText, x + 28, subText ? y + 100 : y + 112);
 
   if (subText) {
-    ctx.fillStyle = '#CBD5E1';
+    ctx.fillStyle = '#A1A1AA';
     ctx.font = '500 18px Inter, system-ui, sans-serif';
     ctx.fillText(subText, x + 28, y + 132);
   }
@@ -351,21 +359,21 @@ export async function renderShareCardBlob(
 
   const data = extractShareCardData(result, runtimeConfig);
 
-  // Fundo escuro padrão TestAi com brilho ambiente sutil
-  ctx.fillStyle = '#0B0F19';
+  // Fundo fosco escuro com blush radial branco de estúdio
+  ctx.fillStyle = '#050608';
   ctx.fillRect(0, 0, width, height);
 
   if (typeof ctx.createRadialGradient === 'function') {
-    const cyanGlow = ctx.createRadialGradient(180, 140, 20, 180, 140, 560);
-    cyanGlow.addColorStop(0, 'rgba(0, 229, 255, 0.16)');
-    cyanGlow.addColorStop(1, 'rgba(11, 15, 25, 0)');
-    ctx.fillStyle = cyanGlow;
+    const topBlush = ctx.createRadialGradient(width / 2, 120, 20, width / 2, 120, 620);
+    topBlush.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+    topBlush.addColorStop(1, 'rgba(5, 6, 8, 0)');
+    ctx.fillStyle = topBlush;
     ctx.fillRect(0, 0, width, height);
 
-    const amberGlow = ctx.createRadialGradient(920, 260, 20, 920, 260, 500);
-    amberGlow.addColorStop(0, 'rgba(245, 158, 11, 0.11)');
-    amberGlow.addColorStop(1, 'rgba(11, 15, 25, 0)');
-    ctx.fillStyle = amberGlow;
+    const pearlBlush = ctx.createRadialGradient(880, 240, 20, 880, 240, 460);
+    pearlBlush.addColorStop(0, 'rgba(226, 232, 240, 0.05)');
+    pearlBlush.addColorStop(1, 'rgba(5, 6, 8, 0)');
+    ctx.fillStyle = pearlBlush;
     ctx.fillRect(0, 0, width, height);
   }
 
@@ -373,15 +381,15 @@ export async function renderShareCardBlob(
   const pad = 64;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#00E5FF';
-  ctx.font = '700 20px Inter, system-ui, sans-serif';
+  ctx.font = '700 19px Inter, system-ui, sans-serif';
   ctx.fillText('RELATÓRIO DE VELOCIDADE', pad, 92);
 
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FAFAFA';
   ctx.font = '800 44px Inter, system-ui, sans-serif';
   ctx.fillText(data.ispName, pad, 148);
 
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '500 24px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#A1A1AA';
+  ctx.font = '500 23px Inter, system-ui, sans-serif';
   const cardServerLine =
     data.serverLabel === 'Cloudflare Edge' && data.routeType !== 'on-net'
       ? `Servidor: ${data.routeModeLabel}`
@@ -389,11 +397,11 @@ export async function renderShareCardBlob(
   ctx.fillText(cardServerLine, pad, 188);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#FAFAFA';
+  ctx.font = '600 21px "JetBrains Mono", monospace';
   ctx.fillText(data.dateTimeLabel, width - pad, 148);
 
-  ctx.fillStyle = data.isCommercial ? '#00E5FF' : '#94A3B8';
+  ctx.fillStyle = data.isCommercial ? '#00E5FF' : '#A1A1AA';
   ctx.font = '600 18px Inter, system-ui, sans-serif';
   ctx.fillText(data.isCommercial ? 'MODO COMERCIAL · P90' : 'MODO SUSTENTADO · P50', width - pad, 184);
 
@@ -413,7 +421,7 @@ export async function renderShareCardBlob(
     showUnit: data.dlMeasured,
     subText: data.dlSubText,
     accentColor: '#00E5FF',
-    borderColor: 'rgba(0, 229, 255, 0.36)'
+    borderColor: 'rgba(0, 229, 255, 0.34)'
   });
 
   drawHeroMetricCard(ctx, {
@@ -425,8 +433,8 @@ export async function renderShareCardBlob(
     numberText: data.ulNumberText,
     showUnit: data.ulMeasured,
     subText: data.ulSubText,
-    accentColor: '#F59E0B',
-    borderColor: 'rgba(245, 158, 11, 0.36)'
+    accentColor: '#A78BFA',
+    borderColor: 'rgba(167, 139, 250, 0.32)'
   });
 
   // Grid de qualidade 2x2
@@ -476,11 +484,11 @@ export async function renderShareCardBlob(
 
   // Rodapé discreto
   const footerLineY = 958;
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(pad, footerLineY, width - pad * 2, 1);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#A1A1AA';
   ctx.font = '600 22px Inter, system-ui, sans-serif';
   const footerLeft =
     data.ispName !== DEFAULT_RUNTIME_CONFIG.ispName
@@ -489,7 +497,7 @@ export async function renderShareCardBlob(
   ctx.fillText(footerLeft, pad, 1008);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#38BDF8';
+  ctx.fillStyle = '#00E5FF';
   ctx.font = '600 20px "JetBrains Mono", monospace';
   ctx.fillText('PWA · Medição em tempo real', width - pad, 1008);
 

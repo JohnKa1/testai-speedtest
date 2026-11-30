@@ -123,6 +123,10 @@ export function renderTabularSpeedValue(elOrId, formattedValue) {
   if (!el) return;
 
   const parsed = splitTabularSpeed(formattedValue);
+  if (el.dataset?.lastSpeedText === parsed.text && el.firstChild) {
+    return;
+  }
+
   const canBuildDom =
     typeof document !== 'undefined' &&
     typeof document.createElement === 'function' &&
@@ -131,7 +135,25 @@ export function renderTabularSpeedValue(elOrId, formattedValue) {
 
   if (!canBuildDom) {
     el.textContent = parsed.text;
+    if (el.dataset) el.dataset.lastSpeedText = parsed.text;
     return;
+  }
+
+  if (parsed.isNumeric) {
+    const first = /** @type {any} */ (el.firstChild);
+    const second = /** @type {any} */ (first?.nextSibling ?? el.children?.[1] ?? null);
+    const hasCompatibleSpans =
+      first?.className === 'speed-int' &&
+      (parsed.decPart ? second?.className === 'speed-dec' : !second);
+
+    if (hasCompatibleSpans) {
+      first.textContent = parsed.intPart;
+      if (second && parsed.decPart) {
+        second.textContent = parsed.decPart;
+      }
+      if (el.dataset) el.dataset.lastSpeedText = parsed.text;
+      return;
+    }
   }
 
   while (el.firstChild) {
@@ -141,6 +163,7 @@ export function renderTabularSpeedValue(elOrId, formattedValue) {
 
   if (!parsed.isNumeric) {
     el.textContent = parsed.text;
+    if (el.dataset) el.dataset.lastSpeedText = parsed.text;
     return;
   }
 
@@ -155,6 +178,8 @@ export function renderTabularSpeedValue(elOrId, formattedValue) {
     decSpan.textContent = parsed.decPart;
     el.appendChild(decSpan);
   }
+
+  if (el.dataset) el.dataset.lastSpeedText = parsed.text;
 }
 
 /**
@@ -195,9 +220,30 @@ export function updateSimpleGaugePlanMarker(contractedMbps) {
   }
 
   const pct = computeGaugePercentForScale(contractedMbps, scaleMax);
-  const theta = Math.PI * (1 - pct / 100);
-  const cx = 160 + 136 * Math.cos(theta);
-  const cy = 158 - 136 * Math.sin(theta);
+  const t = Math.max(0, Math.min(1, pct / 100));
+  const arc = /** @type {any} */ (document.getElementById('simpleGaugeArc'));
+
+  let cx;
+  let cy;
+  if (
+    arc &&
+    typeof arc.getTotalLength === 'function' &&
+    typeof arc.getPointAtLength === 'function'
+  ) {
+    const totalLen = arc.getTotalLength();
+    if (Number.isFinite(totalLen) && totalLen > 0) {
+      const pt = arc.getPointAtLength(t * totalLen);
+      cx = pt.x;
+      cy = pt.y;
+    }
+  }
+
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) {
+    const inv = 1 - t;
+    cx = inv * inv * 24 + 2 * inv * t * 210 + t * t * 396;
+    cy = inv * inv * 58 + 2 * inv * t * 6 + t * t * 58;
+  }
+
   marker.setAttribute('cx', cx.toFixed(1));
   marker.setAttribute('cy', cy.toFixed(1));
   marker.classList.remove('hidden');
@@ -303,6 +349,11 @@ const PHASE_FOCUS_MAP = Object.freeze({
   },
 });
 
+/** @type {Document | null} */
+let lastPhaseDoc = null;
+/** @type {string | null | undefined} */
+let lastPhaseVal;
+
 /**
  * Destaca sutilmente o indicador correspondente à etapa ativa do teste
  * ("Staging the focus"), mantendo os demais cards em estado neutro.
@@ -311,6 +362,10 @@ const PHASE_FOCUS_MAP = Object.freeze({
  */
 export function setActiveMetricPhase(phase) {
   if (typeof document === 'undefined') return;
+  if (lastPhaseDoc === document && lastPhaseVal === phase) return;
+  lastPhaseDoc = document;
+  lastPhaseVal = phase;
+
   document
     .querySelectorAll('.simple-stat.is-active-phase, .metric-card.is-active-phase')
     .forEach((el) => {
@@ -335,7 +390,7 @@ export function setActiveMetricPhase(phase) {
   }
 }
 
-export function resetTelemetryUI(profileLabel, thermometer) {
+export function resetTelemetryUI(profileLabel, thermometer = null) {
   setAllTelemetryEmpty(true);
   updateSimpleGauge(0, 'idle');
   setUnitVisible('simpleSpeedUnit', true);
@@ -387,8 +442,10 @@ export function resetTelemetryUI(profileLabel, thermometer) {
   setActiveMetricPhase('latency');
   updateProgressBar(4, `Inicializando perfil ${profileLabel}...`);
 
-  renderThroughputChart(document.getElementById('throughputChart'), [], []);
-  renderLatencyComparisonChart(document.getElementById('latencyChart'), null);
+  if (typeof document !== 'undefined' && document.body?.dataset?.uiMode === 'advanced') {
+    renderThroughputChart(document.getElementById('throughputChart'), [], []);
+    renderLatencyComparisonChart(document.getElementById('latencyChart'), null);
+  }
 }
 
 /**

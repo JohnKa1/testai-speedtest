@@ -14,7 +14,6 @@ import {
   RUNTIME_ROUTES,
   setRuntimeConfig
 } from './services/runtime-config.js';
-import { buildShareSummaryText, shareTestResult } from './services/share-card.js';
 import { applyEmbedMode, copyTextToClipboard } from './utils/embed-mode.js';
 import {
   buildHistoryEntry,
@@ -38,8 +37,6 @@ import {
   evaluateSimpleStability,
   getLiveCapabilityMilestone
 } from './diagnostics/capability-advisor.js';
-import { DeviceSpecsService } from './services/device-specs.service.js';
-import { ThermometerComponent } from './components/thermometer.js';
 import {
   renderHistoryChart,
   renderLatencyComparisonChart,
@@ -96,10 +93,6 @@ import {
 } from './ui/telemetry-view.js';
 import { renderSimpleVerdict } from './ui/simple-view.js';
 import {
-  createDevicePanelController,
-  renderDeviceComparisonPanel
-} from './ui/device-panel.js';
-import {
   renderDiagnosticsAndGaming,
   renderTechnicalPanel,
   resetDiagnosticsAndTechnicalUI,
@@ -113,6 +106,7 @@ const state = {
   /** @type {'on-net' | 'off-net-fallback'} */
   activeRoute: RUNTIME_ROUTES.OFF_NET_FALLBACK,
   uiMode: 'simple',
+  activeTab: 'diagnostic',
   lastResult: null,
   lastDiagnosis: null,
   lastGaming: null,
@@ -123,6 +117,7 @@ const state = {
   latestSnapshot: null,
   displayLoopId: null,
   lastFrameTime: 0,
+  lastRenderedSpeedText: '',
   renderedSpeedMbps: 0,
   targetSpeedMbps: 0,
   activePhase: 'idle',
@@ -221,11 +216,111 @@ function syncContractedPlanValue(rawValue, sourceId = '') {
   }
 }
 
-const thermometer = new ThermometerComponent();
-const deviceService = new DeviceSpecsService();
-const devicePanel = createDevicePanelController({ deviceService, state });
+/** @type {Promise<{ devicePanel: any, renderDeviceComparisonPanel: (device: any, lastResult?: any) => void }> | null} */
+let devicePanelLoadPromise = null;
+/** @type {{ devicePanel: any, renderDeviceComparisonPanel: (device: any, lastResult?: any) => void } | null} */
+let devicePanelModule = null;
+/** @type {Promise<typeof import('./services/share-card.js')> | null} */
+let shareCardModulePromise = null;
+/** @type {IntersectionObserver | null} */
+let scrollRevealObserver = null;
 let shareFeedbackTimerId = null;
 let copySummaryTimerId = null;
+
+function ensureDevicePanelLoaded() {
+  if (!devicePanelLoadPromise) {
+    devicePanelLoadPromise = Promise.all([
+      import('./services/device-specs.service.js'),
+      import('./ui/device-panel.js')
+    ])
+      .then(([{ DeviceSpecsService }, { createDevicePanelController, renderDeviceComparisonPanel }]) => {
+        const deviceService = new DeviceSpecsService();
+        const devicePanel = createDevicePanelController({ deviceService, state });
+        devicePanel.renderBrandCards();
+        devicePanelModule = { devicePanel, renderDeviceComparisonPanel };
+        return devicePanelModule;
+      })
+      .catch((err) => {
+        devicePanelLoadPromise = null;
+        throw err;
+      });
+  }
+  return devicePanelLoadPromise;
+}
+
+function loadShareCardModule() {
+  if (!shareCardModulePromise) {
+    shareCardModulePromise = import('./services/share-card.js').catch((err) => {
+      shareCardModulePromise = null;
+      throw err;
+    });
+  }
+  return shareCardModulePromise;
+}
+
+function markElementRevealed(el) {
+  if (!el?.classList) return;
+  el.classList.add('is-visible');
+  scrollRevealObserver?.unobserve(el);
+}
+
+function setupScrollReveal() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (document.body?.classList?.contains?.('is-embed')) return;
+  if (typeof IntersectionObserver !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+
+  scrollRevealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          markElementRevealed(entry.target);
+        }
+      }
+    },
+    { threshold: 0.06, rootMargin: '0px 0px -16px 0px' }
+  );
+
+  const targets = [
+    document.getElementById('simpleVerdictCard'),
+    document.getElementById('usageVerdictSection'),
+    document.getElementById('recentHistoryDisclosure'),
+    document.getElementById('deviceLookupDisclosure'),
+    document.querySelector?.('.app-footer') ?? null
+  ];
+
+  for (const el of targets) {
+    if (!el?.classList) continue;
+    el.classList.add('reveal-on-scroll');
+    if (!el.classList.contains('hidden')) {
+      scrollRevealObserver.observe(el);
+    }
+  }
+}
+
+function revealDynamicResultSection(id) {
+  const el = document.getElementById(id);
+  if (!el?.classList || !el.classList.contains('reveal-on-scroll')) return;
+  if (el.classList.contains('is-visible')) return;
+
+  if (!scrollRevealObserver) {
+    el.classList.add('is-visible');
+    return;
+  }
+
+  scrollRevealObserver.observe(el);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect?.();
+      const viewH = window.innerHeight || document.documentElement?.clientHeight || 900;
+      if (!rect || rect.top < viewH) {
+        markElementRevealed(el);
+      }
+    });
+  } else {
+    markElementRevealed(el);
+  }
+}
 
 function clearShareFeedbackTimer() {
   if (shareFeedbackTimerId !== null) {
@@ -250,7 +345,7 @@ function setShareButtonVisible(visible) {
   if (shareBtn) {
     shareBtn.classList.toggle('hidden', !visible);
     shareBtn.disabled = !visible;
-    setButtonIconAndLabel(shareBtn, 'share', 'Compartilhar Resultado');
+    setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
   }
   const copyBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('copySummaryBtn')
@@ -300,6 +395,7 @@ function applyRuntimeBranding(config, activeRoute = RUNTIME_ROUTES.OFF_NET_FALLB
 function refreshHistoryView() {
   renderHistoryPanel({
     state,
+    skipChart: state.uiMode !== 'advanced' || state.activeTab !== 'history',
     onDeleteRecord(id) {
       state.history = deleteHistoryRecord(id);
       state.recentHistory = state.history.slice(0, MAX_HISTORY_ENTRIES);
@@ -316,6 +412,19 @@ function refreshHistoryView() {
       refreshHistoryView();
     }
   });
+}
+
+function syncActiveLiveSpeedUI(formatted, mbps, phase) {
+  if (state.uiMode === 'simple') {
+    renderTabularSpeedValue('simpleCurrentSpeed', formatted);
+    updateSimpleGauge(
+      mbps,
+      phase === 'upload' ? 'upload' : 'download',
+      resolveGaugeScaleMax(state.contractedMbps)
+    );
+  } else {
+    setText('currentSpeed', formatted);
+  }
 }
 
 function setUiMode(mode) {
@@ -345,20 +454,33 @@ function setUiMode(mode) {
       : 'Telemetria de vazão, latência sob carga (bufferbloat) e diagnóstico técnico'
   );
 
+  if (
+    speedTestService.isRunning() &&
+    (state.activePhase === 'download' || state.activePhase === 'upload')
+  ) {
+    syncActiveLiveSpeedUI(
+      state.renderedSpeedMbps.toFixed(1),
+      state.renderedSpeedMbps,
+      state.activePhase
+    );
+  }
+
   // Re-renderiza gráficos ao entrar no modo avançado para ajustar dimensões do Canvas
   if (normalized === 'advanced') {
-    if (state.lastResult) {
+    const srcPoints = state.lastResult?.series || state.latestSnapshot?.snapshot?.series;
+    if (srcPoints) {
       renderThroughputChart(
         document.getElementById('throughputChart'),
-        state.lastResult.series.downloadPoints,
-        state.lastResult.series.uploadPoints
+        srcPoints.downloadPoints,
+        srcPoints.uploadPoints
       );
-      renderLatencyComparisonChart(document.getElementById('latencyChart'), state.lastResult);
     } else {
       renderThroughputChart(document.getElementById('throughputChart'), [], []);
-      renderLatencyComparisonChart(document.getElementById('latencyChart'), null);
     }
-    renderHistoryChart(document.getElementById('historyChart'), state.history);
+    renderLatencyComparisonChart(document.getElementById('latencyChart'), state.lastResult);
+    if (state.activeTab === 'history') {
+      renderHistoryChart(document.getElementById('historyChart'), state.history);
+    }
   }
 }
 
@@ -366,6 +488,7 @@ function startDisplayLoop() {
   stopDisplayLoop();
   state.renderedSpeedMbps = 0;
   state.targetSpeedMbps = 0;
+  state.lastRenderedSpeedText = '';
   state.lastFrameTime = performance.now();
 
   const tick = (now) => {
@@ -386,14 +509,10 @@ function startDisplayLoop() {
 
     if (state.activePhase === 'download' || state.activePhase === 'upload') {
       const formatted = state.renderedSpeedMbps.toFixed(1);
-      setText('currentSpeed', formatted);
-      renderTabularSpeedValue('simpleCurrentSpeed', formatted);
-      updateSimpleGauge(
-        state.renderedSpeedMbps,
-        state.activePhase === 'upload' ? 'upload' : 'download',
-        resolveGaugeScaleMax(state.contractedMbps)
-      );
-      thermometer.update(state.renderedSpeedMbps, state.activePhase);
+      if (formatted !== state.lastRenderedSpeedText) {
+        state.lastRenderedSpeedText = formatted;
+        syncActiveLiveSpeedUI(formatted, state.renderedSpeedMbps, state.activePhase);
+      }
     }
 
     state.displayLoopId = requestAnimationFrame(tick);
@@ -413,8 +532,9 @@ const speedTestService = new SpeedTestService({
   onStart({ profile }) {
     state.latestSnapshot = null;
     state.activePhase = 'latency';
+    state.lastRenderedSpeedText = '';
     state.backgroundedDuringRun = false;
-    resetTelemetryUI(profile.label, thermometer);
+    resetTelemetryUI(profile.label);
     resetDiagnosticsAndTechnicalUI();
     setRunningControls(true, { hasCompleted: state.hasCompletedTest });
     setShareButtonVisible(false);
@@ -503,6 +623,7 @@ function applyLiveTelemetryUpdate(payload) {
 
   if (previousPhase !== phase && (phase === 'download' || phase === 'upload')) {
     state.renderedSpeedMbps = 0;
+    state.lastRenderedSpeedText = '';
   }
 
   const phaseText = PHASE_LABELS[phase] || phase;
@@ -607,11 +728,13 @@ function applyLiveTelemetryUpdate(payload) {
     snapshot.series.downloadPoints.length > 0 || snapshot.series.uploadPoints.length > 0;
   setContainerEmpty('throughputChart', !hasThroughputPts);
 
-  renderThroughputChart(
-    document.getElementById('throughputChart'),
-    snapshot.series.downloadPoints,
-    snapshot.series.uploadPoints
-  );
+  if (state.uiMode === 'advanced') {
+    renderThroughputChart(
+      document.getElementById('throughputChart'),
+      snapshot.series.downloadPoints,
+      snapshot.series.uploadPoints
+    );
+  }
 }
 
 function handleCompletedResult(result, isPartial = false) {
@@ -647,8 +770,8 @@ function handleCompletedResult(result, isPartial = false) {
   const ulFinal = formatSpeed(ulInfo.primary, 1, ulInfo.status);
   const pingFinal = formatLatency(m.ping.value, 0, m.ping.status);
 
-  // Atualiza Modo Simples (estatística canônica idêntica para Download e Upload)
-  setText('simpleHeroEyebrow', isCommercial ? 'Download (P90)' : 'Download (P50)');
+  // Atualiza Modo Simples (linguagem humana sem jargão estatístico P90/P50)
+  setText('simpleHeroEyebrow', 'Velocidade de Download');
   setText('simplePhaseLabel', isPartial ? 'Teste parcial' : PHASE_LABELS.completed);
   renderTabularSpeedValue('simpleCurrentSpeed', dlFinal);
   setUnitVisible('simpleSpeedUnit', dlMeasured);
@@ -752,8 +875,6 @@ function handleCompletedResult(result, isPartial = false) {
     `↓ ${formatSpeed(dlInfo.peak, 1, isNonNegativeNumber(dlInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} · ↑ ${formatSpeed(ulInfo.peak, 1, isNonNegativeNumber(ulInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} Mbps`
   );
 
-  thermometer.update(m.download.value ?? 0, 'completed');
-
   if (!isPartial) {
     updateProgressBar(100, `Diagnóstico concluído em ${formatDuration(result.durationMs)}.`);
   }
@@ -762,17 +883,18 @@ function handleCompletedResult(result, isPartial = false) {
     'throughputChartMeta',
     `↓ ${result.series.downloadPoints.length} pts · ↑ ${result.series.uploadPoints.length} pts`
   );
-  renderThroughputChart(
-    document.getElementById('throughputChart'),
-    result.series.downloadPoints,
-    result.series.uploadPoints
-  );
-
   setText(
     'latencyChartMeta',
     `Ocioso ${formatLatency(m.ping.value)} ms · ↓ ${dlDeltaCoherentText} · ↑ ${ulDeltaCoherentText}`
   );
-  renderLatencyComparisonChart(document.getElementById('latencyChart'), result);
+  if (state.uiMode === 'advanced') {
+    renderThroughputChart(
+      document.getElementById('throughputChart'),
+      result.series.downloadPoints,
+      result.series.uploadPoints
+    );
+    renderLatencyComparisonChart(document.getElementById('latencyChart'), result);
+  }
 
   if (result.routeType === 'on-net' || result.routeType === 'off-net-fallback') {
     state.activeRoute = result.routeType;
@@ -782,8 +904,8 @@ function handleCompletedResult(result, isPartial = false) {
   renderDiagnosticsAndGaming(diagnosis, gaming, state);
   renderTechnicalPanel(result);
 
-  if (state.selectedDevice) {
-    renderDeviceComparisonPanel(state.selectedDevice, state.lastResult);
+  if (state.selectedDevice && devicePanelModule) {
+    devicePanelModule.renderDeviceComparisonPanel(state.selectedDevice, state.lastResult);
   }
 
   const previousEntry = state.history[0] || state.recentHistory[0] || null;
@@ -798,6 +920,8 @@ function handleCompletedResult(result, isPartial = false) {
   renderUsageVerdictsAndComparison(usageVerdicts, comparisonDelta);
   renderRecentHistoryPanel(state.recentHistory);
 
+  revealDynamicResultSection('simpleVerdictCard');
+  revealDynamicResultSection('usageVerdictSection');
   setShareButtonVisible(true);
 }
 
@@ -850,6 +974,7 @@ function setupTabs() {
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
+      state.activeTab = target || 'diagnostic';
 
       tabButtons.forEach((b) => {
         const active = b.dataset.tab === target;
@@ -863,7 +988,7 @@ function setupTabs() {
         panel.classList.toggle('hidden', !match);
       });
 
-      if (target === 'history') {
+      if (target === 'history' && state.uiMode === 'advanced') {
         renderHistoryChart(document.getElementById('historyChart'), state.history);
       }
     });
@@ -878,8 +1003,14 @@ function initApp() {
   window.addEventListener('online', updateOnlineIndicator);
   window.addEventListener('offline', updateOnlineIndicator);
 
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let resizeTimerId = null;
   window.addEventListener('resize', () => {
-    if (state.uiMode === 'advanced') {
+    if (state.uiMode !== 'advanced') return;
+    if (resizeTimerId !== null) clearTimeout(resizeTimerId);
+    resizeTimerId = setTimeout(() => {
+      resizeTimerId = null;
+      if (state.uiMode !== 'advanced') return;
       if (state.lastResult) {
         renderThroughputChart(
           document.getElementById('throughputChart'),
@@ -888,8 +1019,10 @@ function initApp() {
         );
         renderLatencyComparisonChart(document.getElementById('latencyChart'), state.lastResult);
       }
-      renderHistoryChart(document.getElementById('historyChart'), state.history);
-    }
+      if (state.activeTab === 'history') {
+        renderHistoryChart(document.getElementById('historyChart'), state.history);
+      }
+    }, 150);
   });
 
   document.addEventListener('keydown', (e) => {
@@ -958,21 +1091,22 @@ function initApp() {
     if (!state.lastResult || shareBtn.disabled) return;
     clearShareFeedbackTimer();
     shareBtn.disabled = true;
-    setButtonIconAndLabel(shareBtn, 'share', 'Gerando card...');
+    setButtonIconAndLabel(shareBtn, 'whatsapp', 'Gerando card...');
 
     let status = 'error';
     try {
+      const { shareTestResult } = await loadShareCardModule();
       const outcome = await shareTestResult(state.lastResult, getRuntimeConfig());
       status = outcome.status;
       if (status === 'shared') {
         setButtonIconAndLabel(shareBtn, 'check', 'Compartilhado!');
       } else if (status === 'downloaded') {
-        setButtonIconAndLabel(shareBtn, 'check', 'Card salvo!');
+        setButtonIconAndLabel(shareBtn, 'check', 'Card pronto pro WhatsApp!');
       } else {
-        setButtonIconAndLabel(shareBtn, 'share', 'Compartilhar Resultado');
+        setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
       }
     } catch {
-      setButtonIconAndLabel(shareBtn, 'share', 'Erro ao gerar card');
+      setButtonIconAndLabel(shareBtn, 'whatsapp', 'Erro ao gerar card');
     }
 
     if (status === 'cancelled') {
@@ -983,7 +1117,7 @@ function initApp() {
     shareFeedbackTimerId = setTimeout(() => {
       shareFeedbackTimerId = null;
       if (speedTestService.isRunning()) return;
-      setButtonIconAndLabel(shareBtn, 'share', 'Compartilhar Resultado');
+      setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
       shareBtn.disabled = false;
     }, 2200);
   });
@@ -996,8 +1130,14 @@ function initApp() {
     clearCopySummaryTimer();
     copySummaryBtn.disabled = true;
 
-    const summaryText = buildShareSummaryText(state.lastResult, getRuntimeConfig());
-    const copied = await copyTextToClipboard(summaryText);
+    let copied = false;
+    try {
+      const { buildShareSummaryText } = await loadShareCardModule();
+      const summaryText = buildShareSummaryText(state.lastResult, getRuntimeConfig());
+      copied = await copyTextToClipboard(summaryText);
+    } catch {
+      copied = false;
+    }
     setButtonIconAndLabel(
       copySummaryBtn,
       copied ? 'check' : 'copy',
@@ -1012,13 +1152,27 @@ function initApp() {
     }, 2000);
   });
 
-  document.getElementById('deviceSearchForm')?.addEventListener('submit', (e) => {
+  const deviceLookupDisclosure = /** @type {HTMLDetailsElement | null} */ (
+    document.getElementById('deviceLookupDisclosure')
+  );
+  deviceLookupDisclosure?.addEventListener('toggle', () => {
+    if (deviceLookupDisclosure.open) {
+      ensureDevicePanelLoaded().catch(() => {});
+    }
+  });
+
+  document.getElementById('deviceSearchForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const queryEl = /** @type {HTMLInputElement | null} */ (
       document.getElementById('deviceQueryInput')
     );
     const raw = queryEl?.value || '';
-    devicePanel.handleDeviceLookup(raw);
+    try {
+      const { devicePanel } = await ensureDevicePanelLoaded();
+      devicePanel.handleDeviceLookup(raw);
+    } catch {
+      // noop
+    }
   });
 
   document.getElementById('copyReportBtn')?.addEventListener('click', async () => {
@@ -1113,9 +1267,12 @@ function initApp() {
   applyEmbedMode();
   setUiMode('simple');
   setupTabs();
+  setupScrollReveal();
   updateOnlineIndicator();
   syncContractedPlanValue(readPersistedContractedMbps(), 'init');
-  devicePanel.renderBrandCards();
+  if (deviceLookupDisclosure?.open) {
+    ensureDevicePanelLoaded().catch(() => {});
+  }
   /** @type {ReturnType<typeof setTimeout> | null} */
   let installHintTimerId = null;
   setupInstallPrompt({

@@ -26,25 +26,57 @@ function prepareCanvas(canvas) {
   return { ctx, width, height };
 }
 
+let cachedPalette = null;
+let cachedPaletteDoc = null;
+
+export function invalidateChartPaletteCache() {
+  cachedPalette = null;
+  cachedPaletteDoc = null;
+}
+
 function readCssToken(name, fallback) {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
-    return fallback;
+    return { value: fallback, fromCss: false };
   }
   const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
+  return val ? { value: val, fromCss: true } : { value: fallback, fromCss: false };
 }
 
 function resolveChartPalette() {
-  return {
-    text1: readCssToken('--text-1', '#F8FAFC'),
-    text2: readCssToken('--text-2', '#94A3B8'),
-    line: readCssToken('--line', '#1E293B'),
-    ok: readCssToken('--ok', '#10B981'),
-    seriesDown: readCssToken('--series-down', '#60A5FA'),
-    seriesUp: readCssToken('--series-up', '#8B5CF6'),
-    seriesDownFill: 'rgba(96, 165, 250, 0.14)',
-    seriesUpFill: 'rgba(139, 92, 246, 0.12)'
+  const currentDoc = typeof document !== 'undefined' ? document : null;
+  if (cachedPalette && cachedPaletteDoc === currentDoc) {
+    return cachedPalette;
+  }
+
+  const text1 = readCssToken('--text-1', '#FAFAFA');
+  const text2 = readCssToken('--text-2', '#A1A1AA');
+  const line = readCssToken('--line', '#222633');
+  const ok = readCssToken('--ok', '#10B981');
+  const seriesDown = readCssToken('--series-down', '#38BDF8');
+  const seriesUp = readCssToken('--series-up', '#A78BFA');
+  const seriesDownFill = readCssToken('--series-down-fill', 'rgba(56, 189, 248, 0.14)');
+  const seriesUpFill = readCssToken('--series-up-fill', 'rgba(167, 139, 250, 0.12)');
+
+  const palette = {
+    text1: text1.value,
+    text2: text2.value,
+    line: line.value,
+    ok: ok.value,
+    seriesDown: seriesDown.value,
+    seriesUp: seriesUp.value,
+    seriesDownFill: seriesDownFill.value,
+    seriesUpFill: seriesUpFill.value
   };
+
+  if (
+    currentDoc &&
+    (text1.fromCss || seriesDown.fromCss || seriesUp.fromCss || line.fromCss)
+  ) {
+    cachedPalette = palette;
+    cachedPaletteDoc = currentDoc;
+  }
+
+  return palette;
 }
 
 function drawEmptyState(ctx, width, height, message) {

@@ -24,8 +24,21 @@ body {
   font-family: var(--font);
   font-size: var(--fs-body);
   line-height: 1.5;
+  text-rendering: auto;
+  font-optical-sizing: auto;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .topbar h1 span {
+    text-shadow: 0 0 14px var(--accent-cyan-soft);
+  }
 }
 
 .bg-layer {
@@ -33,10 +46,12 @@ body {
   inset: -20%;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(40% 35% at 20% 25%, var(--bg-glow-1), transparent 70%),
-    radial-gradient(35% 30% at 80% 20%, var(--bg-glow-2), transparent 70%),
-    radial-gradient(45% 40% at 60% 85%, var(--bg-glow-3), transparent 70%);
+  background-image:
+    radial-gradient(var(--grid-dot) 1px, transparent 1px),
+    radial-gradient(52% 40% at 50% 22%, var(--bg-glow-1), transparent 72%),
+    radial-gradient(38% 34% at 16% 26%, var(--bg-glow-2), transparent 70%),
+    radial-gradient(42% 36% at 84% 78%, var(--bg-glow-3), transparent 72%);
+  background-size: 28px 28px, 100% 100%, 100% 100%, 100% 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -140,17 +155,17 @@ body[data-ui-mode='advanced'] .app-shell {
 }
 
 .topbar h1 span {
-  color: var(--brand);
+  color: var(--accent-cyan);
 }
 
 .badge-pro {
   font-family: var(--mono);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--text-2);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  color: var(--accent-cyan);
+  background: var(--accent-cyan-soft);
+  border: 1px solid var(--accent-cyan-line);
   padding: var(--sp-1) var(--sp-3);
   border-radius: var(--r-pill);
 }
@@ -171,15 +186,35 @@ body[data-ui-mode='advanced'] .app-shell {
 }
 
 .mode-switcher {
-  display: inline-flex;
-  background: var(--bg-1);
-  border: 1px solid var(--line);
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  overflow: hidden;
+  background: var(--switcher-bg);
+  border: 1px solid var(--glass-border);
   border-radius: var(--r-pill);
-  padding: var(--sp-1);
+  box-shadow: var(--switcher-shadow);
   flex-shrink: 0;
 }
 
+.mode-switcher::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  height: 70%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, var(--switcher-divider-mid), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
 .mode-btn {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -189,17 +224,47 @@ body[data-ui-mode='advanced'] .app-shell {
   color: var(--text-2);
   font-family: var(--font);
   font-size: var(--fs-label);
-  font-weight: 700;
-  padding: var(--sp-2) var(--sp-4);
-  border-radius: var(--r-pill);
+  font-weight: 600;
+  padding: var(--sp-2) var(--sp-5);
+  border-radius: 0;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 180ms var(--ease-noc), color 180ms var(--ease-noc);
+  transition:
+    background var(--dur-snappy) var(--ease-noc),
+    box-shadow var(--dur-snappy) var(--ease-noc),
+    color var(--dur-fast) var(--ease-noc);
+}
+
+.mode-btn:first-child {
+  border-radius: var(--r-pill) 0 0 var(--r-pill);
+}
+
+.mode-btn:last-child {
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+}
+
+.mode-btn:hover:not(.active) {
+  color: var(--text-1);
 }
 
 .mode-btn.active {
-  background: var(--surface-2);
   color: var(--text-1);
+  box-shadow:
+    inset 0 1px 0 var(--bevel-top-strong),
+    inset 0 -1px 0 var(--accent-cyan-line);
+}
+
+.mode-btn:first-child.active {
+  background: var(--switcher-active-left);
+}
+
+.mode-btn:last-child.active {
+  background: var(--switcher-active-right);
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .status-pills {
@@ -215,8 +280,9 @@ body[data-ui-mode='advanced'] .app-shell {
   align-items: center;
   justify-content: center;
   gap: var(--sp-2);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
+  background-color: var(--glass-bg-crisp);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--bevel-top);
   border-radius: var(--r-pill);
   padding: var(--sp-1) var(--sp-3);
   min-height: 36px;
@@ -228,15 +294,16 @@ body[data-ui-mode='advanced'] .app-shell {
 }
 
 .status-indicator {
-  background: var(--surface-1);
-  border-color: var(--line);
+  background-color: var(--glass-bg-crisp);
+  border-color: var(--glass-border);
   color: var(--text-1);
   font-weight: 600;
 }
 
 .pill-action-btn {
-  background: var(--surface-2);
-  border-color: var(--line-strong);
+  background-color: var(--glass-bg-crisp);
+  background-image: radial-gradient(ellipse 80% 60% at 50% 0%, var(--glass-blush-corner), transparent 70%);
+  border-color: var(--glass-border);
   color: var(--text-1);
   font-family: var(--font);
   font-weight: 600;
@@ -245,13 +312,15 @@ body[data-ui-mode='advanced'] .app-shell {
   transition:
     background-color var(--dur-fast) var(--ease-noc),
     border-color var(--dur-fast) var(--ease-noc),
+    box-shadow var(--dur-fast) var(--ease-noc),
     color var(--dur-fast) var(--ease-noc);
 }
 
 .pill-action-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--info);
-  color: var(--info);
+  background-color: var(--glass-bg-elevated);
+  border-color: var(--accent-cyan-line);
+  box-shadow: inset 0 1px 0 var(--bevel-top-strong), 0 0 14px var(--accent-cyan-soft);
+  color: var(--text-1);
 }
 
 .ui-icon-sm {
@@ -345,30 +414,33 @@ body[data-ui-mode='advanced'] .app-shell {
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-1) var(--sp-3);
-  min-height: 32px;
+  min-height: 30px;
   border-radius: var(--r-pill);
   font-family: var(--font);
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   background: var(--surface-1);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   color: var(--text-2);
   cursor: help;
+  transition:
+    border-color var(--dur-fast) var(--ease-noc),
+    color var(--dur-fast) var(--ease-noc);
 }
 
 .route-origin-badge.tone-good,
 .route-origin-badge[data-route='on-net'] {
   background: var(--ok-bg);
-  border-color: var(--ok);
+  border-color: var(--ok-line);
   color: var(--ok);
 }
 
 .route-origin-badge.tone-warning,
 .route-origin-badge[data-route='off-net-fallback'] {
-  background: var(--warn-bg);
-  border-color: var(--line-strong);
-  color: var(--warn);
+  background: var(--surface-1);
+  border-color: var(--line);
+  color: var(--text-2);
 }
 
 .route-origin-badge:focus-visible {
@@ -377,11 +449,11 @@ body[data-ui-mode='advanced'] .app-shell {
 }
 
 .route-origin-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--r-pill);
   flex-shrink: 0;
-  background: var(--warn);
+  background: var(--text-3);
 }
 
 .route-origin-badge[data-route='on-net'] .route-origin-dot {
@@ -391,8 +463,12 @@ body[data-ui-mode='advanced'] .app-shell {
 /* Cards de nível 1 + prevenção universal de estouro em itens de grid */
 .card {
   min-width: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
+  background-color: var(--glass-bg-crisp);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 0%, var(--glass-blush-top), transparent 70%),
+    radial-gradient(circle at 88% 12%, var(--glass-blush-corner), transparent 45%);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--bevel-top), var(--shadow-elev-1);
   border-radius: var(--r-card);
   padding: clamp(var(--sp-4), 2.2vw, var(--sp-5));
 }
@@ -400,17 +476,24 @@ body[data-ui-mode='advanced'] .app-shell {
 .glass,
 .card.glass,
 .control-bar.glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
+  background-color: var(--glass-bg);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 0%, var(--glass-blush-top), transparent 70%),
+    radial-gradient(circle at 88% 12%, var(--glass-blush-corner), transparent 45%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(125%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(125%);
   border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--bevel-top), var(--shadow-elev-1);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card,
   .glass,
   .card.glass,
-  .control-bar.glass {
-    background: var(--surface-1);
+  .control-bar.glass,
+  .mode-switcher,
+  .pill {
+    background-color: var(--surface-1);
   }
 }
 

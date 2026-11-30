@@ -4,58 +4,128 @@
 ============================================================================ */
 
 :root {
-  /* Superfícies */
-  --bg-0: #0B0F19;
-  --bg-1: #0F1524;
-  --surface-1: #151C2C;
-  --surface-2: #1A2336;
-  --surface-hover: #222D45;
-  --line: #1E293B;
-  --line-strong: #334155;
+  color-scheme: dark;
+
+  /* Superfícies (Monocromático Starlink / Linear) */
+  --bg-0: #050608;
+  --bg-1: #0A0B0F;
+  --surface-1: #0F1117;
+  --surface-2: #161922;
+  --surface-hover: #1E222E;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
 
   /* Texto (WCAG 2.2 >= 4.5:1 para texto normal) */
-  --text-1: #F8FAFC;
-  --text-2: #94A3B8;
-  --text-3: #8392A7;
+  --text-1: #FAFAFA;
+  --text-2: #A1A1AA;
+  --text-3: #828896;
 
-  /* Marca / ação (somente logo, botão primário e foco de teclado) */
-  --brand: #00E5FF;
-  --brand-ink: #04101C;
+  /* Marca / ação monocromática de alto contraste (logo, CTA primário e foco) */
+  --brand: #F4F4F5;
+  --brand-ink: #050608;
+  --brand-hover-glow: rgba(244, 244, 245, 0.14);
 
-  /* Séries de dados (gráficos, gauge) — Opção 1: download em azul --info */
-  --series-down: #60A5FA;
-  --series-up: #8B5CF6;
+  /* Séries de dados (gráficos, gauge) */
+  --series-down: #38BDF8;
+  --series-up: #A78BFA;
+  --series-down-fill: rgba(56, 189, 248, 0.14);
+  --series-up-fill: rgba(167, 139, 250, 0.12);
 
   /* Estado do resultado (somente significado de status, sempre com texto) */
   --ok: #10B981;
   --ok-bg: rgba(16, 185, 129, 0.12);
-  --warn: #FBBF24;
-  --warn-bg: rgba(251, 191, 36, 0.12);
-  --bad: #F87171;
-  --bad-bg: rgba(248, 113, 113, 0.12);
-  --info: #60A5FA;
-  --info-bg: rgba(96, 165, 250, 0.12);
+  --ok-line: rgba(16, 185, 129, 0.35);
+  --warn: #F59E0B;
+  --warn-bg: rgba(245, 158, 11, 0.12);
+  --bad: #EF4444;
+  --bad-bg: rgba(239, 68, 68, 0.12);
+  --info: #38BDF8;
+  --info-bg: rgba(56, 189, 248, 0.12);
+  --info-line: rgba(56, 189, 248, 0.45);
 
-  /* Efeitos auxiliares */
-  --series-down-glow: rgba(96, 165, 250, 0.35);
-  --series-up-glow: rgba(139, 92, 246, 0.38);
-  --ok-glow: rgba(16, 185, 129, 0.35);
-  --warn-glow: rgba(251, 191, 36, 0.35);
-  --bad-glow: rgba(248, 113, 113, 0.35);
-  --skeleton-base: rgba(255, 255, 255, 0.04);
-  --skeleton-peak: rgba(255, 255, 255, 0.09);
-  --shadow-tooltip: rgba(0, 0, 0, 0.45);
-  --ok-pulse-ring: rgba(16, 185, 129, 0.38);
-  --progress-sheen: rgba(96, 165, 250, 0.22);
+  /* Efeitos auxiliares e brilhos brancos */
+  --accent-cyan: #00E5FF;
+  --accent-cyan-soft: rgba(0, 229, 255, 0.13);
+  --accent-cyan-line: rgba(0, 229, 255, 0.42);
+  --accent-cyan-glow: rgba(0, 229, 255, 0.34);
+  --accent-cyan-glow-strong: rgba(0, 229, 255, 0.56);
+  --series-down-glow: rgba(56, 189, 248, 0.24);
+  --series-up-glow: rgba(167, 139, 250, 0.24);
+  --series-down-line: rgba(0, 229, 255, 0.48);
+  --series-up-line: rgba(167, 139, 250, 0.48);
+  --ok-glow: rgba(16, 185, 129, 0.24);
+  --warn-glow: rgba(245, 158, 11, 0.24);
+  --bad-glow: rgba(239, 68, 68, 0.24);
+  --white-glow-soft: rgba(255, 255, 255, 0.28);
+  --white-glow-strong: rgba(255, 255, 255, 0.52);
+  --white-sheen: rgba(255, 255, 255, 0.18);
+  --skeleton-pill-bg: rgba(255, 255, 255, 0.035);
+  --skeleton-base: rgba(255, 255, 255, 0.025);
+  --skeleton-peak: rgba(255, 255, 255, 0.06);
+  --shadow-tooltip: rgba(0, 0, 0, 0.55);
+  --ok-pulse-ring: rgba(16, 185, 129, 0.35);
+  --progress-sheen: rgba(255, 255, 255, 0.35);
+  --reveal-sheen: rgba(255, 255, 255, 0.04);
+  --grid-dot: rgba(255, 255, 255, 0.028);
 
-  /* Camada de fundo em rede e vidro fosco (Dossiê Fundo & Vidro) */
-  --glass-bg: rgba(21, 28, 44, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-blur: 14px;
+  /* Profundidade 3D em camadas, vidro fumê e chanfros brancos */
+  --surface-3d-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(16, 19, 27, 0.58) 100%);
+  --surface-3d-active-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(22, 26, 37, 0.72) 100%);
+  --bevel-top: rgba(255, 255, 255, 0.16);
+  --bevel-top-strong: rgba(255, 255, 255, 0.24);
+  --shadow-elev-1: 0 6px 18px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.50);
+  --shadow-elev-active: 0 12px 28px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --active-phase-glow: 0 0 24px rgba(255, 255, 255, 0.18);
+  --active-down-glow: 0 0 24px rgba(0, 229, 255, 0.24), 0 0 18px rgba(255, 255, 255, 0.14);
+  --active-up-glow: 0 0 24px rgba(167, 139, 250, 0.20), 0 0 18px rgba(255, 255, 255, 0.14);
 
-  --bg-glow-1: rgba(0, 229, 255, 0.10);
-  --bg-glow-2: rgba(139, 92, 246, 0.10);
-  --bg-glow-3: rgba(96, 165, 250, 0.08);
+  /* Botão Cancelar 3D translúcido */
+  --cancel-bg-grad: linear-gradient(180deg, rgba(239, 68, 68, 0.18) 0%, rgba(239, 68, 68, 0.10) 100%);
+  --cancel-bevel-top: rgba(254, 202, 202, 0.18);
+  --cancel-line: rgba(239, 68, 68, 0.48);
+  --cancel-shadow: 0 6px 18px rgba(239, 68, 68, 0.16);
+
+  /* Arco SVG de precisão branco-gelo luminoso */
+  --gauge-groove: rgba(0, 0, 0, 0.65);
+  --gauge-track-edge: rgba(255, 255, 255, 0.08);
+  --gauge-track-mid: rgba(255, 255, 255, 0.22);
+  --gauge-tick: rgba(255, 255, 255, 0.22);
+  --arc-grad-start: rgba(255, 255, 255, 0.85);
+  --arc-grad-end: #00E5FF;
+  --gauge-idle-start: rgba(255, 255, 255, 0.45);
+  --gauge-idle-end: rgba(255, 255, 255, 0.85);
+  --gauge-down-start: #0EA5E9;
+  --gauge-down-end: #7DD3FC;
+  --gauge-up-start: #8B5CF6;
+  --gauge-up-end: #C4B5FD;
+  --gauge-ok-start: #059669;
+  --gauge-ok-end: #34D399;
+  --gauge-warn-start: #D97706;
+  --gauge-warn-end: #FBBF24;
+  --gauge-bad-start: #DC2626;
+  --gauge-bad-end: #F87171;
+  --gauge-marker-glow: rgba(255, 255, 255, 0.52);
+
+  /* Switcher bipartido vidro fumê com degradê branco central */
+  --switcher-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(16, 19, 27, 0.62) 100%);
+  --switcher-divider-mid: rgba(0, 229, 255, 0.55);
+  --switcher-active-left: linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.18) 100%);
+  --switcher-active-right: linear-gradient(270deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.18) 100%);
+  --switcher-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.36);
+
+  /* Vidro fumê com blush branco especular e luzes brancas do fundo */
+  --glass-bg: rgba(16, 19, 27, 0.58);
+  --glass-bg-crisp: rgba(14, 17, 24, 0.84);
+  --glass-bg-elevated: rgba(22, 26, 37, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-bright: rgba(255, 255, 255, 0.22);
+  --glass-blur: 16px;
+  --glass-blush-top: rgba(255, 255, 255, 0.09);
+  --glass-blush-corner: rgba(255, 255, 255, 0.05);
+
+  --bg-glow-1: rgba(255, 255, 255, 0.11);
+  --bg-glow-2: rgba(226, 232, 240, 0.08);
+  --bg-glow-3: rgba(255, 255, 255, 0.07);
 
   /* Movimento NOC (Slow in & slow out + Snappy timing) */
   --ease-noc: cubic-bezier(0.22, 1, 0.36, 1);

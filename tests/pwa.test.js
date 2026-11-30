@@ -54,7 +54,7 @@ test('manifest.webmanifest é válido e referencia ícones existentes', () => {
 
 test('index.html referencia manifesto, theme-color, apple-touch-icon e botão instalar no cabeçalho', () => {
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-  assert.match(html, /<meta\s+name="theme-color"\s+content="#0B0F19"\s*\/?>/);
+  assert.match(html, /<meta\s+name="theme-color"\s+content="#050608"\s*\/?>/);
   assert.match(html, /<link\s+rel="manifest"\s+href="\.\/manifest\.webmanifest"\s*\/?>/);
   assert.match(
     html,

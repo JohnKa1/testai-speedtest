@@ -17,15 +17,18 @@ import { isNonNegativeNumber, METRIC_STATUS } from '../utils/validators.js';
  * @param {{
  *   state: { history: import('../types.js').HistoryRecord[], selectedForCompare: string[] },
  *   onDeleteRecord?: (id: string) => void,
- *   onToggleCompare?: (id: string) => void
+ *   onToggleCompare?: (id: string) => void,
+ *   skipChart?: boolean
  * }} params
  */
-export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare }) {
+export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare, skipChart = false }) {
   const tbody = document.getElementById('historyTableBody');
   const compBox = document.getElementById('comparisonBox');
   const chartCanvas = document.getElementById('historyChart');
 
-  renderHistoryChart(chartCanvas, state.history);
+  if (!skipChart) {
+    renderHistoryChart(chartCanvas, state.history);
+  }
 
   if (!tbody) return;
   clearElement(tbody);
