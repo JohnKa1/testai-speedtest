@@ -52,7 +52,7 @@ test('manifest.webmanifest é válido e referencia ícones existentes', () => {
   }
 });
 
-test('index.html referencia manifesto, theme-color, apple-touch-icon e botão instalar no cabeçalho', () => {
+test('index.html referencia manifesto, theme-color, apple-touch-icon e botão instalar discreto', () => {
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   assert.match(html, /<meta\s+name="theme-color"\s+content="#050608"\s*\/?>/);
   assert.match(html, /<link\s+rel="manifest"\s+href="\.\/manifest\.webmanifest"\s*\/?>/);
@@ -61,7 +61,7 @@ test('index.html referencia manifesto, theme-color, apple-touch-icon e botão in
     /<link\s+rel="apple-touch-icon"[^>]+href="\.\/icons\/icon-192\.png"[^>]*\/?>/,
   );
   assert.match(html, /id="installAppBtn"/);
-  assert.match(html, /class="[^"]*\bpill\b[^"]*\bpill-action-btn\b[^"]*"\s+id="installAppBtn"/);
+  assert.match(html, /class="[^"]*\bfooter-install-link\b[^"]*"\s+id="installAppBtn"/);
 });
 
 test('shouldBypassPwaCache ignora medições, API, config.json e POST', () => {

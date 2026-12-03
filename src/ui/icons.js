@@ -39,6 +39,11 @@ export const SVG_ICON_REGISTRY = Object.freeze({
     Object.freeze({ tag: 'line', attrs: { x1: '8.59', y1: '13.51', x2: '15.42', y2: '17.49' } }),
     Object.freeze({ tag: 'line', attrs: { x1: '15.41', y1: '6.51', x2: '8.59', y2: '10.49' } })
   ]),
+  shareOut: Object.freeze([
+    Object.freeze({ tag: 'path', attrs: { d: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8' } }),
+    Object.freeze({ tag: 'polyline', attrs: { points: '16 6 12 2 8 6' } }),
+    Object.freeze({ tag: 'line', attrs: { x1: '12', y1: '2', x2: '12', y2: '15' } })
+  ]),
   whatsapp: Object.freeze([
     Object.freeze({ tag: 'path', attrs: { d: 'M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21' } }),
     Object.freeze({
@@ -246,4 +251,40 @@ export function setButtonIconAndLabel(button, iconName, label) {
   span.className = 'btn-label';
   span.textContent = label;
   button.appendChild(span);
+}
+
+/**
+ * Atualiza um botão quadrado somente-ícone (ex.: 48x48px) trocando apenas o SVG inline
+ * e os atributos acessíveis (`aria-label`/`title`), sem injetar texto visível que estoure a largura.
+ *
+ * @param {HTMLElement | null} button
+ * @param {string} iconName
+ * @param {string} ariaLabel
+ */
+export function setIconButton(button, iconName, ariaLabel) {
+  if (!button) return;
+
+  if (typeof button.setAttribute === 'function') {
+    button.setAttribute('aria-label', ariaLabel);
+    button.setAttribute('title', ariaLabel);
+  }
+
+  const canBuildDom =
+    typeof document !== 'undefined' &&
+    typeof document.createElementNS === 'function' &&
+    typeof button.appendChild === 'function' &&
+    typeof button.removeChild === 'function';
+
+  if (!canBuildDom) {
+    return;
+  }
+
+  while (button.firstChild) {
+    button.removeChild(button.firstChild);
+  }
+
+  const svg = createSvgIcon(iconName, { size: 18 });
+  if (svg) {
+    button.appendChild(svg);
+  }
 }

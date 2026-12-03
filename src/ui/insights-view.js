@@ -64,6 +64,7 @@ function formatEntryMetric(value, unit, decimals = 1) {
 export function renderUsageVerdictsAndComparison(verdicts, comparisonDelta) {
   const section = document.getElementById('usageVerdictSection');
   const grid = document.getElementById('usageVerdictGrid');
+  const emptyEl = document.getElementById('usageVerdictEmpty');
   const deltaBar = document.getElementById('comparisonDeltaBar');
   if (!section || !grid) return;
 
@@ -71,9 +72,13 @@ export function renderUsageVerdictsAndComparison(verdicts, comparisonDelta) {
   clearElement(grid);
 
   const list = Array.isArray(verdicts) ? verdicts : [];
+  emptyEl?.classList?.toggle('hidden', list.length > 0);
   for (const item of list) {
     const tone = LEVEL_TO_TONE[item.level] || 'info';
     const card = createEl('article', 'card usage-verdict-card');
+    if (item.reason) {
+      card.title = item.reason;
+    }
 
     const top = createEl('div', 'usage-verdict-top');
     const titleWrap = createEl('div', 'usage-verdict-title-wrap');
@@ -111,6 +116,7 @@ export function renderUsageVerdictsAndComparison(verdicts, comparisonDelta) {
   clearElement(deltaBar);
 
   if (!comparisonDelta) {
+    deltaBar.classList?.add('is-empty');
     deltaBar.appendChild(
       createEl(
         'span',
@@ -121,18 +127,17 @@ export function renderUsageVerdictsAndComparison(verdicts, comparisonDelta) {
     return;
   }
 
-  deltaBar.appendChild(createEl('span', 'comparison-delta-label', 'Vs. teste anterior:'));
+  deltaBar.classList?.remove('is-empty');
+  deltaBar.appendChild(createEl('span', 'comparison-delta-label', 'Vs. teste anterior'));
 
-  const dlDelta = formatSignedDelta(comparisonDelta.downloadDeltaMbps, 'Mbps', 1, false);
-  const ulDelta = formatSignedDelta(comparisonDelta.uploadDeltaMbps, 'Mbps', 1, false);
+  const dlDelta = formatSignedDelta(comparisonDelta.downloadDeltaMbps, '', 1, false);
+  const ulDelta = formatSignedDelta(comparisonDelta.uploadDeltaMbps, '', 1, false);
   const pingDelta = formatSignedDelta(comparisonDelta.pingDeltaMs, 'ms', 0, true);
-  const loadDelta = formatSignedDelta(comparisonDelta.loadedDeltaMs, 'ms', 0, true);
 
   const items = [
-    { prefix: '↓', ...dlDelta },
-    { prefix: '↑', ...ulDelta },
-    { prefix: 'Ping', ...pingDelta },
-    { prefix: 'Δ carga', ...loadDelta }
+    { prefix: 'Download', text: dlDelta.text.trim().replace('.', ','), tone: dlDelta.tone },
+    { prefix: 'Upload', text: ulDelta.text.trim().replace('.', ','), tone: ulDelta.tone },
+    { prefix: 'Ping', text: pingDelta.text.trim(), tone: pingDelta.tone }
   ];
 
   for (const chip of items) {
@@ -143,17 +148,15 @@ export function renderUsageVerdictsAndComparison(verdicts, comparisonDelta) {
 }
 
 /**
- * Oculta os selos de uso durante uma nova medição em andamento.
+ * Restaura a seção de selos de uso para estado aguardando durante uma nova medição.
  */
 export function resetUsageVerdictsUI() {
-  const section = document.getElementById('usageVerdictSection');
   const grid = document.getElementById('usageVerdictGrid');
+  const emptyEl = document.getElementById('usageVerdictEmpty');
   const deltaBar = document.getElementById('comparisonDeltaBar');
-  if (section) {
-    section.classList.add('hidden');
-  }
   clearElement(grid);
   clearElement(deltaBar);
+  emptyEl?.classList?.remove('hidden');
 }
 
 /**

@@ -3,24 +3,24 @@
 ============================================================================ */
 
 @media (max-width: 719px) {
-  .simple-stat:nth-child(odd) [data-tip]::after {
+  .simple-stat:first-child [data-tip]::after {
     left: 0;
     transform: translateY(4px);
   }
 
-  .simple-stat:nth-child(odd) [data-tip]:hover::after,
-  .simple-stat:nth-child(odd) [data-tip]:focus-visible::after {
+  .simple-stat:first-child [data-tip]:hover::after,
+  .simple-stat:first-child [data-tip]:focus-visible::after {
     transform: translateY(0);
   }
 
-  .simple-stat:nth-child(even) [data-tip]::after {
+  .simple-stat:last-child [data-tip]::after {
     left: auto;
     right: 0;
     transform: translateY(4px);
   }
 
-  .simple-stat:nth-child(even) [data-tip]:hover::after,
-  .simple-stat:nth-child(even) [data-tip]:focus-visible::after {
+  .simple-stat:last-child [data-tip]:hover::after,
+  .simple-stat:last-child [data-tip]:focus-visible::after {
     transform: translateY(0);
   }
 }
@@ -74,8 +74,12 @@
   }
 
   .simple-summary-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sp-3);
+  }
+
+  .capabilities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .recent-history-item:nth-child(n + 4) {
@@ -158,6 +162,102 @@
   }
 }
 
+@media (min-width: 960px) {
+  body:not(.is-embed) .app-shell {
+    min-height: 100vh;
+  }
+
+  body:not(.is-embed) .app-footer {
+    margin-top: auto;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .app-shell {
+    max-width: 1120px;
+    padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    gap: var(--sp-4);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .topbar {
+    padding-bottom: var(--sp-3);
+    border-bottom: 1px solid var(--line);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .topbar h1 {
+    font-size: 2rem;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .route-status-bar {
+    padding: var(--sp-1) var(--sp-4);
+    border-radius: var(--r-item);
+    background-color: var(--glass-bg-crisp);
+    border: 1px solid var(--glass-border);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-5);
+    row-gap: var(--sp-4);
+    align-items: start;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-experience {
+    display: contents;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-column {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-secondary-column {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-hero-card,
+  body[data-ui-mode='simple']:not(.is-embed) .simple-hero-card.card.glass {
+    padding: var(--sp-6) var(--sp-6);
+    gap: var(--sp-4);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-speed-number {
+    font-size: clamp(4.25rem, 5vw, 5.25rem);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-speed-stage {
+    width: min(100%, 440px);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-action {
+    max-width: 440px;
+    margin-inline: auto;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-summary-grid {
+    gap: var(--sp-3);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-stat {
+    padding: var(--sp-4) var(--sp-3);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-stat-value {
+    font-size: 1.35rem;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .shared-disclosures-grid {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    min-width: 0;
+  }
+}
+
 @media (min-width: 1025px) {
   .telemetry-grid {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -173,15 +273,110 @@
   }
 }
 
+@media (min-width: 1440px) and (min-height: 820px) {
+  body[data-ui-mode='simple']:not(.is-embed) .app-shell,
+  body[data-ui-mode='advanced']:not(.is-embed) .app-shell {
+    max-width: 1340px;
+    padding: var(--sp-6) var(--sp-7) var(--sp-6);
+    gap: var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .topbar {
+    padding-bottom: var(--sp-4);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .topbar h1 {
+    font-size: 2.35rem;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .route-status-bar {
+    padding: var(--sp-2) var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .workspace-grid {
+    column-gap: var(--sp-6);
+    row-gap: var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-column,
+  body[data-ui-mode='simple']:not(.is-embed) .simple-secondary-column {
+    gap: var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-hero-card,
+  body[data-ui-mode='simple']:not(.is-embed) .simple-hero-card.card.glass {
+    padding: var(--sp-7) var(--sp-7);
+    gap: var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-speed-number {
+    font-size: clamp(5rem, 5.6vw, 6.1rem);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-speed-stage {
+    width: min(100%, 510px);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-action {
+    max-width: 500px;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-action .btn-primary,
+  body[data-ui-mode='simple']:not(.is-embed) .simple-primary-action .simple-cancel-btn {
+    min-height: 54px;
+    height: 54px;
+    font-size: 1.0625rem;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-secondary-actions .btn-secondary {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    min-height: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-summary-grid {
+    gap: var(--sp-4);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-stat {
+    padding: var(--sp-5) var(--sp-4);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .simple-stat-value {
+    font-size: 1.6rem;
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .disclosure-summary {
+    min-height: 60px;
+    padding: var(--sp-4) var(--sp-5);
+  }
+
+  body[data-ui-mode='simple']:not(.is-embed) .usage-verdict-section .section-heading h2 {
+    font-size: 1.35rem;
+  }
+}
+
 @media (max-width: 480px) {
   .app-shell {
     padding: var(--sp-3);
     gap: var(--sp-3);
   }
 
+  .container,
+  .workspace-grid {
+    gap: var(--sp-3);
+  }
+
   .topbar {
     gap: var(--sp-2);
     padding-bottom: var(--sp-2);
+  }
+
+  body[data-ui-mode='simple'] .topbar {
+    padding-bottom: 0;
   }
 
   .brand-title-row {
@@ -193,20 +388,24 @@
     display: none;
   }
 
-  .topbar-right {
+  body[data-ui-mode='advanced'] .topbar-right {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
     gap: var(--sp-2);
   }
 
-  .mode-switcher {
+  body[data-ui-mode='advanced'] .mode-switcher {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .mode-btn {
+  body[data-ui-mode='simple'] .mode-btn {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  body[data-ui-mode='advanced'] .mode-btn {
     width: 100%;
     padding: var(--sp-2) var(--sp-3);
   }
@@ -217,10 +416,10 @@
   }
 
   .route-status-bar {
-    justify-content: stretch;
+    justify-content: space-between;
   }
 
-  .route-pill-cluster {
+  body[data-ui-mode='advanced'] .route-pill-cluster {
     width: 100%;
     justify-content: space-between;
   }
@@ -231,7 +430,7 @@
     min-width: 0;
   }
 
-  .route-popover {
+  .route-popover:not(.is-viewport-anchored) {
     left: 0;
     right: 0;
     width: 100%;
@@ -241,15 +440,9 @@
     grid-template-columns: 1fr;
   }
 
-  #networkStatusPill,
-  .pill-action-btn {
-    flex: 1 1 140px;
-    min-width: 0;
-  }
-
   .simple-hero-card,
   .simple-hero-card.card.glass {
-    padding: var(--sp-3) var(--sp-2);
+    padding: var(--sp-4) var(--sp-3);
     gap: var(--sp-3);
   }
 
@@ -260,36 +453,53 @@
 
   .simple-primary-action {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: var(--sp-2);
   }
 
-  .simple-primary-action .btn-primary,
-  .simple-primary-action .simple-cancel-btn {
-    width: 100%;
+  .simple-primary-action .btn-primary {
+    flex: 1 1 auto;
     min-width: 0;
+    padding: 0 var(--sp-3);
+  }
+
+  .simple-primary-action .simple-cancel-btn {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 0 var(--sp-3);
   }
 
   .simple-secondary-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: var(--sp-2);
   }
 
   .simple-secondary-actions .btn-secondary {
-    width: 100%;
-    min-width: 0;
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
     min-height: 48px;
-    padding: var(--sp-2) var(--sp-3);
+    height: 48px;
+    padding: 0;
   }
 
   .simple-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sp-2);
   }
 
-  .usage-verdict-grid,
+  .simple-stat {
+    padding: var(--sp-3) var(--sp-2);
+  }
+
+  .conn-details-actions {
+    grid-template-columns: 1fr;
+  }
+
   .gaming-pillars-grid,
   .gaming-genres-grid {
     grid-template-columns: 1fr;
@@ -335,6 +545,12 @@
   body.is-embed .simple-hero-card,
   body.is-embed .simple-hero-card.card.glass {
     padding: var(--sp-3) var(--sp-2);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .simple-install-wrap {
+    display: none;
   }
 }
 

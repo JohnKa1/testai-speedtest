@@ -19,7 +19,7 @@ function extractHeaderBlock(html) {
   return match ? match[1] : '';
 }
 
-test('botão PWA #installAppBtn fica simétrico ao lado de Online no cabeçalho sem duplicar no rodapé', () => {
+test('botão PWA #installAppBtn fica discreto na segunda dobra sem duplicar no cabeçalho/rodapé e oculto em embed', () => {
   const html = readUtf8('index.html');
   const headerHtml = extractHeaderBlock(html);
   const footerHtml = extractFooterBlock(html);
@@ -32,24 +32,31 @@ test('botão PWA #installAppBtn fica simétrico ao lado de Online no cabeçalho 
     1,
     'index.html deve conter apenas um elemento #installAppBtn'
   );
-  assert.match(
-    headerHtml,
-    /id="networkStatusPill"[\s\S]*?<button[^>]*class="[^"]*\bpill\b[^"]*\bpill-action-btn\b[^"]*"[^>]*id="installAppBtn"[\s\S]*?<svg\b/,
-    '.topbar deve posicionar #installAppBtn com ícone SVG inline ao lado de #networkStatusPill'
+  assert.equal(
+    headerHtml.includes('id="installAppBtn"'),
+    false,
+    '<header> não deve competir com o switcher Simples/Avançado exibindo #installAppBtn'
   );
   assert.equal(
     footerHtml.includes('id="installAppBtn"'),
     false,
     '<footer> não deve duplicar #installAppBtn'
   );
-
-  const baseCss = readUtf8('src', 'styles', 'base.css');
-  assert.match(baseCss, /\.pill\s*\{[\s\S]*?height:\s*36px;/);
-  assert.match(baseCss, /\.pill-action-btn\s*\{/);
+  assert.match(
+    html,
+    /<button[^>]*class="[^"]*\bfooter-install-link\b[^"]*"[^>]*id="installAppBtn"/,
+    '#installAppBtn deve aparecer como ação discreta ao final da página'
+  );
 
   const simpleCss = readUtf8('src', 'styles', 'simple-mode.css');
   assert.ok(simpleCss.includes('body.is-embed #installAppBtn'));
   assert.ok(simpleCss.includes('body.is-embed .topbar'));
+
+  const responsiveCss = readUtf8('src', 'styles', 'responsive.css');
+  assert.match(
+    responsiveCss,
+    /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)\s*\{[^}]*\.simple-install-wrap\s*\{[^}]*display:\s*none;/s
+  );
 });
 
 test('padronização dos botões do medidor: altura >= 48px e border-radius var(--r-item) simétricos', () => {
@@ -127,7 +134,11 @@ test('responsivo 360px e conformidade estrita de tokens CSS sem hex/rgba hardcod
   assert.match(responsiveCss, /@media\s*\(max-width:\s*480px\)/);
   assert.match(
     responsiveCss,
-    /@media\s*\(max-width:\s*480px\)[\s\S]*\.simple-secondary-actions\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/
+    /@media\s*\(max-width:\s*480px\)[\s\S]*\.simple-secondary-actions\s+\.btn-secondary\s*\{[^}]*width:\s*48px;[^}]*min-height:\s*48px;/
+  );
+  assert.match(
+    responsiveCss,
+    /@media\s*\(max-width:\s*480px\)[\s\S]*\.simple-summary-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/
   );
   assert.match(
     responsiveCss,

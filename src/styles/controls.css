@@ -523,6 +523,26 @@ input[type='number']::-webkit-inner-spin-button {
   text-align: left;
 }
 
+.route-popover.is-viewport-anchored {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 80;
+  width: min(460px, calc(100vw - var(--sp-6)));
+  height: fit-content;
+  max-height: min(84vh, 640px);
+  overflow-y: auto;
+}
+
+.route-popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
 .route-popover-header {
   display: flex;
   align-items: flex-start;
