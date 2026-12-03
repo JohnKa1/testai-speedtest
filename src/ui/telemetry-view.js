@@ -513,10 +513,20 @@ export function setRunningControls(isRunning, { hasCompleted = false } = {}) {
     }
   }
   if (active) {
-    document.getElementById('serverSelectorPopover')?.classList?.add('hidden');
-    document.getElementById('serverSelectorPopover')?.classList?.remove('is-viewport-anchored');
-    document.getElementById('connectionDetailsPopover')?.classList?.add('hidden');
-    document.getElementById('routePopoverBackdrop')?.classList?.add('hidden');
+    for (const id of [
+      'serverSelectorPopover',
+      'ipIdentityPopover',
+      'connectionDetailsPopover'
+    ]) {
+      const sheetEl = document.getElementById(id);
+      sheetEl?.classList?.add?.('hidden');
+      sheetEl?.classList?.remove?.('is-open', 'is-closing', 'is-viewport-anchored');
+    }
+    const backdropEl = document.getElementById('routePopoverBackdrop');
+    backdropEl?.classList?.add?.('hidden');
+    backdropEl?.classList?.remove?.('is-open', 'is-closing');
+    document.body?.classList?.remove?.('is-sheet-open');
+    document.getElementById('userIpBadge')?.setAttribute?.('aria-expanded', 'false');
     document.getElementById('connectionDetailsTrigger')?.setAttribute?.('aria-expanded', 'false');
   }
 }

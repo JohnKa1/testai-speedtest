@@ -220,11 +220,35 @@
             class="route-popover server-popover hidden"
             id="serverSelectorPopover"
             role="dialog"
-            aria-label="Selecionar servidor de medição"
+            aria-modal="true"
+            aria-labelledby="serverPopoverTitle"
           >
             <div class="route-popover-header">
+              <button
+                type="button"
+                class="sheet-back-btn hidden"
+                id="backFromServerSheetBtn"
+                aria-label="Voltar para Detalhes da conexão"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Voltar</span>
+              </button>
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Servidores de Medição</h2>
+                <h2 class="route-popover-title" id="serverPopoverTitle">Servidores de Medição</h2>
                 <p class="route-popover-subtitle" id="serverRegionLabel">
                   Detectando servidores próximos...
                 </p>
@@ -327,11 +351,35 @@
             class="route-popover ip-popover hidden"
             id="ipIdentityPopover"
             role="dialog"
-            aria-label="Identidade da conexão e IP público"
+            aria-modal="true"
+            aria-labelledby="ipPopoverTitle"
           >
             <div class="route-popover-header">
+              <button
+                type="button"
+                class="sheet-back-btn hidden"
+                id="backFromIpSheetBtn"
+                aria-label="Voltar para Detalhes da conexão"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Voltar</span>
+              </button>
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Identidade da Conexão</h2>
+                <h2 class="route-popover-title" id="ipPopoverTitle">Identidade da Conexão</h2>
                 <p class="route-popover-subtitle">Identificação da sessão e privacidade de IP</p>
               </div>
               <div class="route-popover-header-actions">
@@ -432,11 +480,12 @@
             class="route-popover details-popover hidden"
             id="connectionDetailsPopover"
             role="dialog"
-            aria-label="Detalhes da conexão"
+            aria-modal="true"
+            aria-labelledby="detailsPopoverTitle"
           >
             <div class="route-popover-header">
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Detalhes da conexão</h2>
+                <h2 class="route-popover-title" id="detailsPopoverTitle">Detalhes da conexão</h2>
                 <p class="route-popover-subtitle">Rota, servidor e privacidade de IP</p>
               </div>
               <button

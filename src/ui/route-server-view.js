@@ -9,6 +9,7 @@ import { copyTextToClipboard } from '../utils/embed-mode.js';
 import { formatClientIpForDisplay } from '../services/client-network.service.js';
 import { resolveColoLabel } from '../services/server-registry.service.js';
 import { createSvgIcon } from './icons.js';
+import { createSheetManager } from './sheet.js';
 
 function getSignalLevel(server) {
   if (server?.reachable === false) return 0;
@@ -294,6 +295,7 @@ export function setRouteControlsLocked(isLocked) {
   }
   if (isLocked && serverPopover) {
     serverPopover.classList?.add('hidden');
+    serverPopover.classList?.remove('is-open', 'is-closing', 'is-viewport-anchored');
   }
 }
 
@@ -342,6 +344,8 @@ export function createRouteServerController(deps) {
   const closeServerBtn = document.getElementById('closeServerPopoverBtn');
   const closeIpBtn = document.getElementById('closeIpPopoverBtn');
   const closeDetailsBtn = document.getElementById('closeConnectionDetailsPopoverBtn');
+  const backFromServerBtn = document.getElementById('backFromServerSheetBtn');
+  const backFromIpBtn = document.getElementById('backFromIpSheetBtn');
   const openServerFromPopoverBtn = document.getElementById('openServerFromPopoverBtn');
   const openIpFromPopoverBtn = document.getElementById('openIpFromPopoverBtn');
   const autoDetectBtn = /** @type {HTMLButtonElement | null} */ (
@@ -374,54 +378,48 @@ export function createRouteServerController(deps) {
     customFeedback.className = `custom-server-feedback tone-${tone}`;
   };
 
-  const closeAllPopovers = () => {
-    serverPopover?.classList?.add('hidden');
-    serverPopover?.classList?.remove('is-viewport-anchored');
-    ipPopover?.classList?.add('hidden');
-    ipPopover?.classList?.remove('is-viewport-anchored');
-    detailsPopover?.classList?.add('hidden');
-    popoverBackdrop?.classList?.add('hidden');
-    routeBtn?.setAttribute?.('aria-expanded', 'false');
-    ipBtn?.setAttribute?.('aria-expanded', 'false');
-    detailsTriggerBtn?.setAttribute?.('aria-expanded', 'false');
+  const sheetManager = createSheetManager({
+    backdropEl: popoverBackdrop
+  });
+
+  sheetManager.registerSheet('details', {
+    panelEl: detailsPopover,
+    triggerEl: detailsTriggerBtn,
+    initialFocusEl: closeDetailsBtn
+  });
+
+  sheetManager.registerSheet('server', {
+    panelEl: serverPopover,
+    triggerEl: routeBtn,
+    initialFocusEl: closeServerBtn,
+    backBtnEl: backFromServerBtn
+  });
+
+  sheetManager.registerSheet('ip', {
+    panelEl: ipPopover,
+    triggerEl: ipBtn,
+    initialFocusEl: closeIpBtn,
+    backBtnEl: backFromIpBtn
+  });
+
+  const closeAllPopovers = ({ restoreFocus = false } = {}) => {
+    sheetManager.close({ restoreFocus });
   };
 
-  const openPopover = (target, { forceOpen = false, viewportCentered = false } = {}) => {
-    if (target === 'details') {
-      const willOpen = forceOpen || detailsPopover?.classList?.contains('hidden');
-      closeAllPopovers();
-      if (willOpen) {
-        detailsPopover?.classList?.remove('hidden');
-        detailsTriggerBtn?.setAttribute?.('aria-expanded', 'true');
-        syncUI();
-      }
-      return;
-    }
+  const openPopover = (
+    target,
+    { forceOpen = false, fromSheet = null, triggerEl = null } = {}
+  ) => {
+    if (target !== 'details' && target !== 'server' && target !== 'ip') return;
+    if (target === 'server' && deps.isRunning()) return;
 
-    if (target === 'server') {
-      if (deps.isRunning()) return;
-      const willOpen = forceOpen || serverPopover?.classList?.contains('hidden');
-      closeAllPopovers();
-      if (willOpen) {
-        serverPopover?.classList?.remove('hidden');
-        serverPopover?.classList?.toggle('is-viewport-anchored', Boolean(viewportCentered));
-        popoverBackdrop?.classList?.toggle('hidden', !viewportCentered);
-        routeBtn?.setAttribute?.('aria-expanded', 'true');
-        syncUI();
-      }
-      return;
-    }
-
-    if (target === 'ip') {
-      const willOpen = forceOpen || ipPopover?.classList?.contains('hidden');
-      closeAllPopovers();
-      if (willOpen) {
-        ipPopover?.classList?.remove('hidden');
-        ipPopover?.classList?.toggle('is-viewport-anchored', Boolean(viewportCentered));
-        popoverBackdrop?.classList?.toggle('hidden', !viewportCentered);
-        ipBtn?.setAttribute?.('aria-expanded', 'true');
-        syncUI();
-      }
+    const opened = sheetManager.open(target, {
+      forceOpen,
+      fromSheet,
+      triggerEl
+    });
+    if (opened) {
+      syncUI();
     }
   };
 
@@ -487,7 +485,7 @@ export function createRouteServerController(deps) {
       isScanningExternal: Boolean(st.isScanningExternal),
       onSelectServer(serverId) {
         deps.onSelectServer(serverId);
-        closeAllPopovers();
+        closeAllPopovers({ restoreFocus: true });
       },
       onRemoveCustomServer(serverId) {
         deps.onRemoveCustomServer(serverId);
@@ -502,37 +500,55 @@ export function createRouteServerController(deps) {
 
   routeBtn?.addEventListener?.('click', (e) => {
     e.stopPropagation?.();
-    openPopover('server');
+    openPopover('server', { triggerEl: routeBtn });
   });
 
   ipBtn?.addEventListener?.('click', (e) => {
     e.stopPropagation?.();
-    openPopover('ip');
+    openPopover('ip', { triggerEl: ipBtn });
   });
 
   detailsTriggerBtn?.addEventListener?.('click', (e) => {
     e.stopPropagation?.();
-    openPopover('details');
+    openPopover('details', { triggerEl: detailsTriggerBtn });
   });
 
   openServerFromPopoverBtn?.addEventListener?.('click', (e) => {
     e.stopPropagation?.();
-    openPopover('server', { forceOpen: true, viewportCentered: false });
+    openPopover('server', {
+      forceOpen: true,
+      fromSheet: 'details',
+      triggerEl: openServerFromPopoverBtn
+    });
   });
 
   openIpFromPopoverBtn?.addEventListener?.('click', (e) => {
     e.stopPropagation?.();
-    openPopover('ip', { forceOpen: true, viewportCentered: false });
+    openPopover('ip', {
+      forceOpen: true,
+      fromSheet: 'details',
+      triggerEl: openIpFromPopoverBtn
+    });
   });
 
-  closeServerBtn?.addEventListener?.('click', closeAllPopovers);
-  closeIpBtn?.addEventListener?.('click', closeAllPopovers);
-  closeDetailsBtn?.addEventListener?.('click', closeAllPopovers);
-  popoverBackdrop?.addEventListener?.('click', closeAllPopovers);
+  backFromServerBtn?.addEventListener?.('click', (e) => {
+    e?.stopPropagation?.();
+    sheetManager.goBack();
+  });
+
+  backFromIpBtn?.addEventListener?.('click', (e) => {
+    e?.stopPropagation?.();
+    sheetManager.goBack();
+  });
+
+  closeServerBtn?.addEventListener?.('click', () => closeAllPopovers({ restoreFocus: true }));
+  closeIpBtn?.addEventListener?.('click', () => closeAllPopovers({ restoreFocus: true }));
+  closeDetailsBtn?.addEventListener?.('click', () => closeAllPopovers({ restoreFocus: true }));
+  popoverBackdrop?.addEventListener?.('click', () => closeAllPopovers({ restoreFocus: true }));
 
   autoSelectBtn?.addEventListener?.('click', () => {
     deps.onSelectAuto();
-    closeAllPopovers();
+    closeAllPopovers({ restoreFocus: true });
   });
 
   autoDetectBtn?.addEventListener?.('click', () => {
@@ -622,22 +638,25 @@ export function createRouteServerController(deps) {
   });
 
   document.addEventListener?.('click', (e) => {
+    if (!sheetManager.isOpen()) return;
     const target = /** @type {Node | null} */ (e?.target || null);
     const bar = document.getElementById('routeStatusBar');
     if (bar && target && typeof bar.contains === 'function' && !bar.contains(target)) {
-      closeAllPopovers();
+      closeAllPopovers({ restoreFocus: false });
     }
   });
 
   document.addEventListener?.('keydown', (e) => {
-    if (e?.key === 'Escape') {
-      closeAllPopovers();
+    if (sheetManager.isOpen()) {
+      sheetManager.handleKeyDown(e);
     }
   });
 
   return {
     syncUI,
     closeAllPopovers,
-    openPopover
+    openPopover,
+    isOpen: () => sheetManager.isOpen(),
+    getSheetManager: () => sheetManager
   };
 }

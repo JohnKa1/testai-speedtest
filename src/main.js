@@ -1213,6 +1213,8 @@ function startMeasurementRun() {
   );
   speedTestService.setRuntimeConfig(effectiveCfg);
 
+  state.routeServerController?.closeAllPopovers?.({ restoreFocus: false });
+
   speedTestService.start(profileId, {
     linkType,
     contractedMbps,
@@ -1307,6 +1309,7 @@ function initApp() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || state.routeServerController?.isOpen?.()) return;
     if (e.key === 'Escape' && speedTestService.isRunning()) {
       speedTestService.cancel();
     }
@@ -1451,10 +1454,16 @@ function initApp() {
 
   const openPopoverFromDetails = (/** @type {'server' | 'ip'} */ kind) => (/** @type {Event} */ e) => {
     e.stopPropagation();
-    state.routeServerController?.openPopover?.(kind, { forceOpen: true, viewportCentered: true });
-    const focusTargetId = kind === 'server' ? 'closeServerPopoverBtn' : 'closeIpPopoverBtn';
-    const focusEl = /** @type {HTMLElement | null} */ (document.getElementById(focusTargetId));
-    focusEl?.focus?.();
+    const triggerEl = /** @type {HTMLElement | null} */ (
+      e.currentTarget ||
+        document.getElementById(
+          kind === 'server' ? 'openServerSelectorFromDetailsBtn' : 'openIpPrivacyFromDetailsBtn'
+        )
+    );
+    state.routeServerController?.openPopover?.(kind, {
+      forceOpen: true,
+      triggerEl
+    });
   };
   document
     .getElementById('openServerSelectorFromDetailsBtn')

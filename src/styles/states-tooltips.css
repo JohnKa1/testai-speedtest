@@ -104,7 +104,6 @@
   .reveal-on-scroll {
     opacity: 0;
     transform: translateY(14px);
-    background-image: linear-gradient(180deg, var(--reveal-sheen) 0%, transparent 48%);
     transition:
       opacity 380ms var(--ease-noc),
       transform 380ms var(--ease-noc);
@@ -115,10 +114,10 @@
     transform: translateY(0);
   }
 
-  @keyframes routePopoverIn {
+  @keyframes routeSheetIn {
     from {
       opacity: 0;
-      transform: translateY(-6px) scale(0.985);
+      transform: translateY(8px) scale(0.985);
     }
     to {
       opacity: 1;
@@ -126,8 +125,51 @@
     }
   }
 
-  .route-popover:not(.hidden) {
-    animation: routePopoverIn var(--dur-snappy) var(--ease-noc) forwards;
+  @keyframes routeSheetOut {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+
+  @keyframes routeBackdropIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes routeBackdropOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  .route-popover.is-open {
+    animation: routeSheetIn 180ms var(--ease-noc) forwards;
+  }
+
+  .route-popover.is-closing {
+    animation: routeSheetOut 160ms var(--ease-noc) forwards;
+    pointer-events: none;
+  }
+
+  .route-popover-backdrop.is-open {
+    animation: routeBackdropIn 180ms var(--ease-noc) forwards;
+  }
+
+  .route-popover-backdrop.is-closing {
+    animation: routeBackdropOut 160ms var(--ease-noc) forwards;
+    pointer-events: none;
   }
 
   @keyframes routeRadarSpin {

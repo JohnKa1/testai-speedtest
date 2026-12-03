@@ -30,6 +30,10 @@ body {
   overflow-x: hidden;
 }
 
+body.is-sheet-open {
+  overflow: hidden;
+}
+
 @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
   body {
     -webkit-font-smoothing: antialiased;
@@ -61,7 +65,8 @@ body {
   }
 
   body.is-measuring .bg-layer,
-  body.is-page-hidden .bg-layer {
+  body.is-page-hidden .bg-layer,
+  body.is-sheet-open .bg-layer {
     animation-play-state: paused;
   }
 }
