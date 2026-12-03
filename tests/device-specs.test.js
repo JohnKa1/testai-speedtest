@@ -16,6 +16,8 @@ import {
   getBrandPlaceholderExample,
   getBrandSearchName
 } from '../src/ui/device-panel.js';
+import { createDeviceModelDialog } from '../src/ui/device-model-dialog.js';
+import { createSheetManager } from '../src/ui/sheet.js';
 
 describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', () => {
   it('encontra tanto flagships por palavras-chave invertidas (S25 galaxy) quanto aparelhos regionais/antigos (Moto E22, Positivo Twist)', async () => {
@@ -590,6 +592,10 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
       const byId = {
         deviceBrandGrid: makeNode('div', 'deviceBrandGrid'),
         deviceBrandStatus: makeNode('span', 'deviceBrandStatus', ['sr-only']),
+        deviceModelSheet: makeNode('div', 'deviceModelSheet', ['route-popover', 'hidden']),
+        deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+        deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+        closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
         deviceModelStep: makeNode('div', 'deviceModelStep', ['device-step-block', 'hidden']),
         deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
         deviceQueryInput: makeNode('input', 'deviceQueryInput'),
@@ -609,7 +615,14 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
 
       const service = new DeviceSpecsService({ fetchImpl: createMockOnlineSources() });
       const state = { selectedBrandId: null, selectedDevice: { model: 'Old' }, deviceLookupSeq: 0 };
-      const controller = createDevicePanelController({ deviceService: service, state });
+      let controller = null;
+      const modelDialog = createDeviceModelDialog({
+        getSuggestions: (b, q, l) => service.getBrandSuggestions(b, q, l),
+        onSubmit: (q, opts) => controller.handleDeviceLookup(q, opts),
+        doc: globalThis.document,
+        suggestionDebounceMs: 0
+      });
+      controller = createDevicePanelController({ deviceService: service, state, modelDialog });
       controller.renderBrandCards();
 
       assert.equal(byId.deviceModelStep.classList.contains('hidden'), true);
@@ -767,6 +780,10 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
       const byId = {
         deviceBrandGrid: makeNode('div', 'deviceBrandGrid'),
         deviceBrandStatus: makeNode('span', 'deviceBrandStatus', ['sr-only']),
+        deviceModelSheet: makeNode('div', 'deviceModelSheet', ['route-popover', 'hidden']),
+        deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+        deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+        closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
         deviceModelStep: makeNode('div', 'deviceModelStep', ['device-step-block', 'hidden']),
         deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
         deviceQueryInput: makeNode('input', 'deviceQueryInput'),
@@ -796,7 +813,14 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
       });
 
       const state = { selectedBrandId: null, selectedDevice: null, deviceLookupSeq: 0 };
-      const controller = createDevicePanelController({ deviceService: service, state });
+      let controller = null;
+      const modelDialog = createDeviceModelDialog({
+        getSuggestions: (b, q, l) => service.getBrandSuggestions(b, q, l),
+        onSubmit: (q, opts) => controller.handleDeviceLookup(q, opts),
+        doc: globalThis.document,
+        suggestionDebounceMs: 0
+      });
+      controller = createDevicePanelController({ deviceService: service, state, modelDialog });
       controller.renderBrandCards();
 
       // Estado inicial: caixa vazia => link sem href e aria-disabled="true"
@@ -1017,6 +1041,10 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
       const byId = {
         deviceBrandGrid: makeNode('div', 'deviceBrandGrid'),
         deviceBrandStatus: makeNode('span', 'deviceBrandStatus', ['sr-only']),
+        deviceModelSheet: makeNode('div', 'deviceModelSheet', ['route-popover', 'hidden']),
+        deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+        deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+        closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
         deviceModelStep: makeNode('div', 'deviceModelStep', ['device-step-block', 'hidden']),
         deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
         deviceQueryInput: makeNode('input', 'deviceQueryInput'),
@@ -1037,10 +1065,17 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
 
       const service = new DeviceSpecsService({ fetchImpl: createMockOnlineSources() });
       const state = { selectedBrandId: null, selectedDevice: null, deviceLookupSeq: 0 };
-      const controller = createDevicePanelController({ deviceService: service, state });
+      let controller = null;
+      const modelDialog = createDeviceModelDialog({
+        getSuggestions: (b, q, l) => service.getBrandSuggestions(b, q, l),
+        onSubmit: (q, opts) => controller.handleDeviceLookup(q, opts),
+        doc: globalThis.document,
+        suggestionDebounceMs: 0
+      });
+      controller = createDevicePanelController({ deviceService: service, state, modelDialog });
       controller.renderBrandCards();
 
-      controller.selectBrand('samsung');
+      controller.selectBrand('samsung', { openDialog: true });
       byId.deviceQueryInput.value = 'Galaxy S24';
       byId.deviceQueryInput.dispatch('input');
 
@@ -1068,6 +1103,503 @@ describe('TestAi — Inteligência de Dispositivos (Wikipedia + Google Play)', (
       assert.equal(state.selectedBrandId, 'samsung');
       assert.equal(byId.deviceQueryInput.value, 'Galaxy S24');
       assert.equal(focusedNode, byId.deviceQueryInput);
+    } finally {
+      globalThis.document = prevDocument;
+    }
+  });
+
+  it('Fase 3 (S5): mantém desacoplamento estrito entre device-model-dialog.js e device-panel.js', async () => {
+    const fs = await import('node:fs');
+    const dialogSrc = fs.readFileSync(
+      new URL('../src/ui/device-model-dialog.js', import.meta.url),
+      'utf8'
+    );
+    const panelSrc = fs.readFileSync(
+      new URL('../src/ui/device-panel.js', import.meta.url),
+      'utf8'
+    );
+
+    assert.equal(dialogSrc.includes('device-panel.js'), false);
+    for (const forbiddenForDialog of [
+      'deviceBrandStep',
+      'deviceBrandGrid',
+      'deviceBrandStatus',
+      'brand-option',
+      'brand-radio',
+      'deviceResultPanel'
+    ]) {
+      assert.equal(
+        dialogSrc.includes(forbiddenForDialog),
+        false,
+        `device-model-dialog.js não deve referenciar ${forbiddenForDialog}`
+      );
+    }
+
+    assert.equal(panelSrc.includes('device-model-dialog.js'), false);
+    for (const forbiddenForPanel of [
+      'deviceModelSheet',
+      'deviceModelStep',
+      'deviceSearchForm',
+      'deviceQueryInput',
+      'deviceSearchBtn',
+      'deviceSuggestionsBox',
+      'deviceSuggestionsTitle',
+      'deviceLiveSuggestions'
+    ]) {
+      assert.equal(
+        panelSrc.includes(forbiddenForPanel),
+        false,
+        `device-panel.js não deve referenciar ${forbiddenForPanel}`
+      );
+    }
+  });
+
+  it('Fase 3 (S5): cancela consulta lenta da Marca A via AbortSignal ao trocar para a Marca B sem vazar resultado atrasado', async () => {
+    const prevDocument = globalThis.document;
+
+    const makeNode = (tag, id = '', initialClasses = []) => {
+      const classes = new Set(initialClasses);
+      const attrs = new Map();
+      const listeners = new Map();
+      let _className = initialClasses.join(' ');
+      return {
+        tagName: tag.toUpperCase(),
+        id,
+        type: '',
+        name: '',
+        value: '',
+        checked: false,
+        disabled: false,
+        placeholder: '',
+        textContent: '',
+        dataset: {},
+        style: { setProperty() {}, removeProperty() {} },
+        children: [],
+        get className() {
+          return _className;
+        },
+        set className(val) {
+          _className = String(val || '');
+          classes.clear();
+          _className.split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        },
+        get firstChild() {
+          return this.children[0] || null;
+        },
+        focus() {},
+        classList: {
+          add: (...items) => items.forEach((c) => classes.add(c)),
+          remove: (...items) => items.forEach((c) => classes.delete(c)),
+          toggle: (c, force) => {
+            if (force === undefined) {
+              if (classes.has(c)) classes.delete(c);
+              else classes.add(c);
+            } else if (force) classes.add(c);
+            else classes.delete(c);
+          },
+          contains: (c) => classes.has(c)
+        },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: (k) => attrs.delete(k),
+        addEventListener: (ev, fn) => {
+          if (!listeners.has(ev)) listeners.set(ev, []);
+          listeners.get(ev).push(fn);
+        },
+        appendChild(child) {
+          this.children.push(child);
+          return child;
+        },
+        removeChild(child) {
+          const idx = this.children.indexOf(child);
+          if (idx >= 0) this.children.splice(idx, 1);
+          return child;
+        },
+        querySelectorAll: () => []
+      };
+    };
+
+    try {
+      const byId = {
+        deviceBrandGrid: makeNode('div', 'deviceBrandGrid'),
+        deviceBrandStatus: makeNode('span', 'deviceBrandStatus', ['sr-only']),
+        deviceModelSheet: makeNode('div', 'deviceModelSheet', ['route-popover', 'hidden']),
+        deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+        deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+        closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
+        deviceModelStep: makeNode('div', 'deviceModelStep', ['device-step-block', 'hidden']),
+        deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
+        deviceQueryInput: makeNode('input', 'deviceQueryInput'),
+        deviceSearchBtn: makeNode('button', 'deviceSearchBtn'),
+        deviceGoogleLink: makeNode('a', 'deviceGoogleLink', ['device-fallback-link']),
+        deviceSuggestionsBox: makeNode('div', 'deviceSuggestionsBox', ['hidden']),
+        deviceSuggestionsTitle: makeNode('span', 'deviceSuggestionsTitle'),
+        deviceLiveSuggestions: makeNode('div', 'deviceLiveSuggestions'),
+        deviceFeedback: makeNode('div', 'deviceFeedback', ['hidden']),
+        deviceResultPanel: makeNode('div', 'deviceResultPanel', ['hidden'])
+      };
+
+      globalThis.document = {
+        getElementById: (id) => byId[id] || null,
+        createElement: (tag) => makeNode(tag),
+        createTextNode: (t) => ({ textContent: t })
+      };
+
+      let resolveSlowFetch = null;
+      let capturedSignal = null;
+      const service = new DeviceSpecsService({
+        fetchImpl: (_url, init) => {
+          capturedSignal = init?.signal || null;
+          return new Promise((resolve) => {
+            resolveSlowFetch = resolve;
+          });
+        }
+      });
+
+      const state = { selectedBrandId: 'samsung', selectedDevice: null, deviceLookupSeq: 0 };
+      let controller = null;
+      const modelDialog = createDeviceModelDialog({
+        getSuggestions: (b, q, l) => service.getBrandSuggestions(b, q, l),
+        onSubmit: (q, opts) => controller.handleDeviceLookup(q, opts),
+        doc: globalThis.document,
+        suggestionDebounceMs: 0
+      });
+      controller = createDevicePanelController({ deviceService: service, state, modelDialog });
+      controller.selectBrand('samsung', { openDialog: true });
+
+      const pendingLookup = controller.handleDeviceLookup('Galaxy S25 Ultra', { brandId: 'samsung' });
+      assert.ok(capturedSignal, 'fetchImpl deve receber AbortSignal');
+      assert.equal(capturedSignal.aborted, false);
+
+      // Usuário troca imediatamente para Apple antes de a Marca A responder
+      controller.selectBrand('apple', { openDialog: true });
+      assert.equal(capturedSignal.aborted, true, 'Trocar de marca deve abortar requisição da Marca A');
+
+      // Mesmo se o fetch atrasado resolver depois, o resultado da Marca A NÃO pode vazar
+      resolveSlowFetch(await createMockOnlineSources()('https://en.wikipedia.org/w/api.php?list=search&srsearch=Samsung+Galaxy+S25+Ultra'));
+      const outcome = await pendingLookup;
+      assert.equal(outcome.status, 'aborted');
+      assert.equal(state.selectedBrandId, 'apple');
+      assert.equal(state.selectedDevice, null);
+      assert.equal(byId.deviceResultPanel.classList.contains('hidden'), true);
+      assert.equal(byId.deviceFeedback.classList.contains('hidden'), true);
+    } finally {
+      globalThis.document = prevDocument;
+    }
+  });
+
+  it('Fase 3 (S5): fluxo completo com sheetManager + botão "Alterar modelo" + persistência aberta em not-found', async () => {
+    const prevDocument = globalThis.document;
+    let activeEl = null;
+
+    const makeNode = (tag, id = '', initialClasses = []) => {
+      const classes = new Set(initialClasses);
+      const attrs = new Map();
+      const listeners = new Map();
+      let _className = initialClasses.join(' ');
+      const node = {
+        tagName: tag.toUpperCase(),
+        id,
+        type: '',
+        name: '',
+        value: '',
+        checked: false,
+        disabled: false,
+        hidden: false,
+        tabIndex: tag === 'button' || tag === 'input' ? 0 : -1,
+        placeholder: '',
+        textContent: '',
+        dataset: {},
+        style: { setProperty() {}, removeProperty() {} },
+        parentElement: null,
+        children: [],
+        get className() {
+          return _className;
+        },
+        set className(val) {
+          _className = String(val || '');
+          classes.clear();
+          _className.split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        },
+        get firstChild() {
+          return this.children[0] || null;
+        },
+        focus() {
+          activeEl = node;
+        },
+        contains(other) {
+          if (!other) return false;
+          if (other === node) return true;
+          return node.children.some((c) => c.contains?.(other));
+        },
+        classList: {
+          add: (...items) => items.forEach((c) => classes.add(c)),
+          remove: (...items) => items.forEach((c) => classes.delete(c)),
+          toggle: (c, force) => {
+            if (force === undefined) {
+              if (classes.has(c)) classes.delete(c);
+              else classes.add(c);
+            } else if (force) classes.add(c);
+            else classes.delete(c);
+          },
+          contains: (c) => classes.has(c)
+        },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: (k) => attrs.delete(k),
+        addEventListener: (ev, fn) => {
+          if (!listeners.has(ev)) listeners.set(ev, []);
+          listeners.get(ev).push(fn);
+        },
+        dispatch(ev, payload = {}) {
+          const eventObj = {
+            target: node,
+            defaultPrevented: false,
+            preventDefault() {
+              eventObj.defaultPrevented = true;
+            },
+            stopPropagation() {},
+            ...payload
+          };
+          for (const fn of listeners.get(ev) || []) {
+            fn(eventObj);
+          }
+          return eventObj;
+        },
+        appendChild(child) {
+          child.parentElement = node;
+          node.children.push(child);
+          if (child.id) byId[child.id] = child;
+          return child;
+        },
+        removeChild(child) {
+          const idx = node.children.indexOf(child);
+          if (idx >= 0) node.children.splice(idx, 1);
+          return child;
+        },
+        querySelectorAll(selector) {
+          const results = [];
+          const visit = (n) => {
+            for (const ch of n.children || []) {
+              if (
+                (selector.includes('.brand-option') && ch.classList.contains('brand-option')) ||
+                (selector.includes('.brand-radio') && ch.classList.contains('brand-radio')) ||
+                (selector.includes('button:not([disabled])') && ch.tagName === 'BUTTON' && !ch.disabled) ||
+                (selector.includes('input:not([disabled])') && ch.tagName === 'INPUT' && !ch.disabled)
+              ) {
+                results.push(ch);
+              }
+              visit(ch);
+            }
+          };
+          visit(node);
+          return results;
+        }
+      };
+      return node;
+    };
+
+    const byId = {
+      routePopoverBackdrop: makeNode('div', 'routePopoverBackdrop', ['hidden']),
+      deviceBrandGrid: makeNode('div', 'deviceBrandGrid'),
+      deviceBrandStatus: makeNode('span', 'deviceBrandStatus', ['sr-only']),
+      deviceModelSheet: makeNode('div', 'deviceModelSheet', ['route-popover', 'hidden']),
+      deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+      deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+      closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
+      deviceModelStep: makeNode('div', 'deviceModelStep', ['device-step-block', 'hidden']),
+      deviceSearchForm: makeNode('form', 'deviceSearchForm'),
+      deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
+      deviceQueryInput: makeNode('input', 'deviceQueryInput'),
+      deviceSearchBtn: makeNode('button', 'deviceSearchBtn'),
+      deviceGoogleLink: makeNode('a', 'deviceGoogleLink', ['device-fallback-link']),
+      deviceSuggestionsBox: makeNode('div', 'deviceSuggestionsBox', ['hidden']),
+      deviceSuggestionsTitle: makeNode('span', 'deviceSuggestionsTitle'),
+      deviceLiveSuggestions: makeNode('div', 'deviceLiveSuggestions'),
+      deviceFeedback: makeNode('div', 'deviceFeedback', ['hidden']),
+      deviceResultPanel: makeNode('div', 'deviceResultPanel', ['hidden'])
+    };
+    byId.deviceModelSheet.appendChild(byId.deviceModelSheetTitle);
+    byId.deviceModelSheet.appendChild(byId.closeDeviceModelSheetBtn);
+    byId.deviceModelSheet.appendChild(byId.deviceModelStep);
+    byId.deviceModelStep.appendChild(byId.deviceSearchForm);
+    byId.deviceSearchForm.appendChild(byId.deviceQueryInput);
+    byId.deviceSearchForm.appendChild(byId.deviceSearchBtn);
+
+    try {
+      const mockBody = makeNode('body', 'body');
+      const docMock = {
+        body: mockBody,
+        get activeElement() {
+          return activeEl;
+        },
+        getElementById: (id) => byId[id] || null,
+        createElement: (tag) => makeNode(tag),
+        createTextNode: (t) => ({ textContent: t })
+      };
+      globalThis.document = /** @type {any} */ (docMock);
+
+      const sheetManager = createSheetManager({
+        backdropEl: /** @type {any} */ (byId.routePopoverBackdrop),
+        doc: /** @type {any} */ (docMock),
+        win: /** @type {any} */ ({ matchMedia: () => ({ matches: false }) })
+      });
+
+      const service = new DeviceSpecsService({ fetchImpl: createMockOnlineSources() });
+      const state = { selectedBrandId: null, selectedDevice: null, deviceLookupSeq: 0, lastResult: null };
+      let controller = null;
+      const modelDialog = createDeviceModelDialog({
+        sheetManager,
+        getSuggestions: (b, q, l) => service.getBrandSuggestions(b, q, l),
+        onSubmit: (q, opts) => controller.handleDeviceLookup(q, opts),
+        doc: /** @type {any} */ (docMock),
+        win: /** @type {any} */ ({}),
+        suggestionDebounceMs: 0
+      });
+      controller = createDevicePanelController({ deviceService: service, state, modelDialog });
+      controller.renderBrandCards();
+
+      const radios = byId.deviceBrandGrid.querySelectorAll('.brand-radio');
+      const labels = byId.deviceBrandGrid.querySelectorAll('.brand-option');
+
+      // 1. Clique/toque em Samsung abre #deviceModelSheet com aria-modal="true" e foco no input
+      labels[0].dispatch('pointerdown');
+      radios[0].checked = true;
+      radios[0].dispatch('change');
+      assert.equal(sheetManager.getActiveId(), 'device-model');
+      assert.equal(byId.deviceModelSheet.classList.contains('hidden'), false);
+      assert.equal(byId.deviceModelSheet.getAttribute('aria-modal'), 'true');
+      assert.equal(activeEl, byId.deviceQueryInput);
+
+      // 2. Consulta bem-sucedida fecha o diálogo, exibe #deviceResultPanel com "Alterar modelo" e move foco
+      await controller.handleDeviceLookup('Galaxy S25 Ultra', { brandId: 'samsung' });
+      assert.equal(sheetManager.isOpen(), false);
+      assert.equal(byId.deviceModelSheet.classList.contains('hidden'), true);
+      assert.equal(byId.deviceResultPanel.classList.contains('hidden'), false);
+      assert.ok(byId.changeDeviceModelBtn, 'Botão #changeDeviceModelBtn deve ser renderizado');
+      assert.equal(byId.changeDeviceModelBtn.textContent, 'Alterar modelo');
+      assert.equal(activeEl, byId.changeDeviceModelBtn);
+
+      // 3. Clicar em "Alterar modelo" reabre o diálogo para a marca ativa
+      byId.changeDeviceModelBtn.dispatch('click');
+      assert.equal(sheetManager.getActiveId(), 'device-model');
+      assert.equal(byId.deviceModelSheet.classList.contains('hidden'), false);
+
+      // 4. Consulta inexistente mantém #deviceModelSheet aberta com feedback e ação secundária Google
+      await controller.handleDeviceLookup('Modelo Desconhecido XYZ', { brandId: 'samsung' });
+      assert.equal(sheetManager.getActiveId(), 'device-model');
+      assert.equal(byId.deviceFeedback.classList.contains('hidden'), false);
+      assert.equal(byId.deviceGoogleLink.classList.contains('is-secondary-action'), true);
+
+      sheetManager.destroy();
+    } finally {
+      globalThis.document = prevDocument;
+    }
+  });
+
+  it('Fase 3 (S4): aplica debounce real de sugestões e construção preguiçosa por marca', async () => {
+    const prevDocument = globalThis.document;
+    const makeNode = (tag, id = '', initialClasses = []) => {
+      const classes = new Set(initialClasses);
+      const attrs = new Map();
+      const listeners = new Map();
+      return {
+        tagName: tag.toUpperCase(),
+        id,
+        value: '',
+        textContent: '',
+        dataset: {},
+        style: { setProperty() {}, removeProperty() {} },
+        children: [],
+        get firstChild() {
+          return this.children[0] || null;
+        },
+        focus() {},
+        classList: {
+          add: (...items) => items.forEach((c) => classes.add(c)),
+          remove: (...items) => items.forEach((c) => classes.delete(c)),
+          toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
+          contains: (c) => classes.has(c)
+        },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: (k) => attrs.delete(k),
+        addEventListener: (ev, fn) => {
+          if (!listeners.has(ev)) listeners.set(ev, []);
+          listeners.get(ev).push(fn);
+        },
+        dispatch(ev) {
+          for (const fn of listeners.get(ev) || []) fn({});
+        },
+        appendChild(child) {
+          this.children.push(child);
+          return child;
+        },
+        removeChild(child) {
+          const idx = this.children.indexOf(child);
+          if (idx >= 0) this.children.splice(idx, 1);
+          return child;
+        }
+      };
+    };
+
+    try {
+      const byId = {
+        deviceModelSheet: makeNode('div', 'deviceModelSheet', ['hidden']),
+        deviceModelSheetTitle: makeNode('h2', 'deviceModelSheetTitle'),
+        deviceModelSheetSubtitle: makeNode('p', 'deviceModelSheetSubtitle'),
+        closeDeviceModelSheetBtn: makeNode('button', 'closeDeviceModelSheetBtn'),
+        deviceModelStep: makeNode('div', 'deviceModelStep', ['hidden']),
+        deviceSearchForm: makeNode('form', 'deviceSearchForm'),
+        deviceQueryLabel: makeNode('label', 'deviceQueryLabel'),
+        deviceQueryInput: makeNode('input', 'deviceQueryInput'),
+        deviceSearchBtn: makeNode('button', 'deviceSearchBtn'),
+        deviceGoogleLink: makeNode('a', 'deviceGoogleLink'),
+        deviceSuggestionsBox: makeNode('div', 'deviceSuggestionsBox', ['hidden']),
+        deviceSuggestionsTitle: makeNode('span', 'deviceSuggestionsTitle'),
+        deviceLiveSuggestions: makeNode('div', 'deviceLiveSuggestions'),
+        deviceFeedback: makeNode('div', 'deviceFeedback', ['hidden'])
+      };
+
+      globalThis.document = {
+        getElementById: (id) => byId[id] || null,
+        createElement: (tag) => makeNode(tag),
+        createTextNode: (t) => ({ textContent: t })
+      };
+
+      const service = new DeviceSpecsService({ fetchImpl: createMockOnlineSources() });
+      service.warmBrand('apple');
+
+      let suggestionCalls = 0;
+      const dialog = createDeviceModelDialog({
+        getSuggestions: (b, q, l) => {
+          suggestionCalls += 1;
+          return service.getBrandSuggestions(b, q, l);
+        },
+        doc: globalThis.document,
+        suggestionDebounceMs: 90
+      });
+
+      dialog.openForBrand({
+        id: 'apple',
+        displayLabel: 'Apple',
+        placeholderText: 'Ex.: iPhone 15',
+        searchBrand: 'Apple'
+      });
+
+      // Digitação rápida em rajada ("1" -> "16"): debounce coalesciona para 1 única consulta
+      byId.deviceQueryInput.value = '1';
+      byId.deviceQueryInput.dispatch('input');
+      byId.deviceQueryInput.value = '16';
+      byId.deviceQueryInput.dispatch('input');
+      assert.equal(suggestionCalls, 0, 'Sugestões não devem rodar sincronamente com debounce de 90ms');
+
+      await new Promise((r) => setTimeout(r, 120));
+      assert.equal(suggestionCalls, 1, 'Rajada de teclas deve coalescer para 1 única chamada');
+      assert.equal(byId.deviceSuggestionsBox.classList.contains('hidden'), false);
+      assert.ok(byId.deviceLiveSuggestions.children.some((btn) => btn.textContent === 'iPhone 16'));
+
+      dialog.destroy();
     } finally {
       globalThis.document = prevDocument;
     }

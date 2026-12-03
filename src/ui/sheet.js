@@ -122,9 +122,12 @@ export function createSheetManager(config = {}) {
    *   triggerEl: HTMLElement | null,
    *   initialFocusEl: HTMLElement | string | (() => HTMLElement | null) | null,
    *   backBtnEl: HTMLElement | null,
+   *   deferFocusOnOpen: boolean,
    *   onOpen: ((ctx: { id: string, fromSheet: string | null }) => void) | null,
    *   onClose: ((ctx: { id: string, reason: string, nextId?: string | null }) => void) | null,
-   *   closeTimerId: ReturnType<typeof setTimeout> | null
+   *   onEscape: ((event: KeyboardEvent | any) => boolean) | null,
+   *   closeTimerId: ReturnType<typeof setTimeout> | null,
+   *   focusFrameId: number | null
    * }} SheetEntry
    */
 
@@ -143,7 +146,15 @@ export function createSheetManager(config = {}) {
   const prefersMotion = () =>
     Boolean(win?.matchMedia?.('(prefers-reduced-motion: no-preference)')?.matches);
 
+  const clearPanelFocusFrame = (/** @type {SheetEntry | undefined} */ entry) => {
+    if (entry && entry.focusFrameId !== null && entry.focusFrameId !== undefined) {
+      win?.cancelAnimationFrame?.(entry.focusFrameId);
+      entry.focusFrameId = null;
+    }
+  };
+
   const clearPanelTimer = (/** @type {SheetEntry | undefined} */ entry) => {
+    clearPanelFocusFrame(entry);
     if (entry && entry.closeTimerId !== null) {
       clearTimeout(entry.closeTimerId);
       entry.closeTimerId = null;
@@ -231,8 +242,10 @@ export function createSheetManager(config = {}) {
    *   triggerEl?: HTMLElement | null,
    *   initialFocusEl?: HTMLElement | string | (() => HTMLElement | null) | null,
    *   backBtnEl?: HTMLElement | null,
+   *   deferFocusOnOpen?: boolean,
    *   onOpen?: ((ctx: { id: string, fromSheet: string | null }) => void) | null,
-   *   onClose?: ((ctx: { id: string, reason: string, nextId?: string | null }) => void) | null
+   *   onClose?: ((ctx: { id: string, reason: string, nextId?: string | null }) => void) | null,
+   *   onEscape?: ((event: KeyboardEvent | any) => boolean) | null
    * }} [options]
    */
   const registerSheet = (id, options = {}) => {
@@ -253,9 +266,12 @@ export function createSheetManager(config = {}) {
       triggerEl: options.triggerEl || null,
       initialFocusEl: options.initialFocusEl || null,
       backBtnEl: options.backBtnEl || null,
+      deferFocusOnOpen: Boolean(options.deferFocusOnOpen),
       onOpen: typeof options.onOpen === 'function' ? options.onOpen : null,
       onClose: typeof options.onClose === 'function' ? options.onClose : null,
-      closeTimerId: null
+      onEscape: typeof options.onEscape === 'function' ? options.onEscape : null,
+      closeTimerId: null,
+      focusFrameId: null
     });
   };
 
@@ -336,7 +352,16 @@ export function createSheetManager(config = {}) {
     syncAriaExpanded(id);
 
     entry.onOpen?.({ id, fromSheet: parentId });
-    focusSheetOnOpen(entry);
+    if (entry.deferFocusOnOpen && typeof win?.requestAnimationFrame === 'function') {
+      clearPanelFocusFrame(entry);
+      entry.focusFrameId = win.requestAnimationFrame(() => {
+        entry.focusFrameId = null;
+        if (activeId !== id) return;
+        focusSheetOnOpen(entry);
+      });
+    } else {
+      focusSheetOnOpen(entry);
+    }
     return true;
   };
 
@@ -424,6 +449,12 @@ export function createSheetManager(config = {}) {
    */
   const handleEscape = (event) => {
     if (!isOpen()) return false;
+    if (event?.defaultPrevented) return true;
+    const entry = activeId ? sheets.get(activeId) : undefined;
+    if (entry?.onEscape && entry.onEscape(event) === true) {
+      event?.preventDefault?.();
+      return true;
+    }
     event?.preventDefault?.();
     close({ restoreFocus: true, reason: 'escape' });
     return true;

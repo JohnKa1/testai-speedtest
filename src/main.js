@@ -263,14 +263,27 @@ function ensureDevicePanelLoaded() {
   if (!devicePanelLoadPromise) {
     devicePanelLoadPromise = Promise.all([
       import('./services/device-specs.service.js'),
+      import('./ui/device-model-dialog.js'),
       import('./ui/device-panel.js')
     ])
-      .then(([{ DeviceSpecsService }, { createDevicePanelController, renderDeviceComparisonPanel }]) => {
+      .then(([{ DeviceSpecsService }, { createDeviceModelDialog }, { createDevicePanelController }]) => {
         const deviceService = new DeviceSpecsService();
-        const devicePanel = createDevicePanelController({ deviceService, state });
+        /** @type {any} */
+        let devicePanel = null;
+        const modelDialog = createDeviceModelDialog({
+          sheetManager: state.routeServerController?.getSheetManager?.() || null,
+          getSuggestions: (brandId, rawInput, limit) =>
+            deviceService.getBrandSuggestions(brandId, rawInput, limit),
+          onSubmit: (rawQuery, opts) => devicePanel?.handleDeviceLookup?.(rawQuery, opts)
+        });
+        devicePanel = createDevicePanelController({ deviceService, state, modelDialog });
         devicePanel.renderBrandCards();
         deviceService.scheduleCatalogWarmup?.();
-        devicePanelModule = { devicePanel, renderDeviceComparisonPanel };
+        devicePanelModule = {
+          devicePanel,
+          renderDeviceComparisonPanel: (device, lastResult) =>
+            devicePanel.renderResult(device, lastResult)
+        };
         return devicePanelModule;
       })
       .catch((err) => {
@@ -1479,20 +1492,6 @@ function initApp() {
   deviceLookupDisclosure?.addEventListener('toggle', () => {
     if (deviceLookupDisclosure.open) {
       ensureDevicePanelLoaded().catch(() => {});
-    }
-  });
-
-  document.getElementById('deviceSearchForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const queryEl = /** @type {HTMLInputElement | null} */ (
-      document.getElementById('deviceQueryInput')
-    );
-    const raw = queryEl?.value || '';
-    try {
-      const { devicePanel } = await ensureDevicePanelLoaded();
-      devicePanel.handleDeviceLookup(raw);
-    } catch {
-      // noop
     }
   });
 

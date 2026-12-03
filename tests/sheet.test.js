@@ -699,7 +699,8 @@ describe('P3 Folha de foco única (src/ui/sheet.js) + Achado #3', () => {
     assert.deepEqual(dialogIds, [
       'serverSelectorPopover',
       'ipIdentityPopover',
-      'connectionDetailsPopover'
+      'connectionDetailsPopover',
+      'deviceModelSheet'
     ]);
 
     // Nenhum modal/dialog/backdrop extra em src/
@@ -752,5 +753,104 @@ describe('P3 Folha de foco única (src/ui/sheet.js) + Achado #3', () => {
       mainJs,
       /if\s*\(\s*e\.defaultPrevented\s*\|\|\s*state\.routeServerController\?\.isOpen\?\.\(\)\s*\)\s*return;/
     );
+  });
+
+  it('6. suporta deferFocusOnOpen (evitando ForcedReflow síncrono) e onEscape em 2 níveis', () => {
+    const env = createSheetDomEnv({ reducedMotion: true });
+    const trigger = env.createEl('button', 'brandTrigger');
+    const panel = env.createEl('div', 'deviceModelSheet', ['route-popover', 'hidden']);
+    const inputEl = env.createEl('input', 'deviceQueryInput');
+    const closeBtn = env.createEl('button', 'closeDeviceModelSheetBtn');
+    panel.appendChild(inputEl);
+    panel.appendChild(closeBtn);
+    const backdrop = env.createEl('div', 'routePopoverBackdrop', ['hidden']);
+
+    let nextRafId = 1;
+    const rafQueue = new Map();
+    const cancelledRafs = [];
+    env.win.requestAnimationFrame = (fn) => {
+      const id = nextRafId++;
+      rafQueue.set(id, fn);
+      return id;
+    };
+    env.win.cancelAnimationFrame = (id) => {
+      cancelledRafs.push(id);
+      rafQueue.delete(id);
+    };
+
+    let innerOpen = true;
+    const mgr = createSheetManager({
+      backdropEl: backdrop,
+      doc: /** @type {any} */ (env.doc),
+      win: /** @type {any} */ (env.win)
+    });
+
+    mgr.registerSheet('device-model', {
+      panelEl: panel,
+      triggerEl: trigger,
+      initialFocusEl: inputEl,
+      deferFocusOnOpen: true,
+      onEscape: () => {
+        if (innerOpen) {
+          innerOpen = false;
+          return true;
+        }
+        return false;
+      }
+    });
+
+    // 1. deferFocusOnOpen adia o foco até o próximo animation frame
+    trigger.focus();
+    mgr.open('device-model', { forceOpen: true, triggerEl: trigger });
+    assert.equal(mgr.isOpen(), true);
+    assert.notEqual(env.doc.activeElement, inputEl, 'Foco não deve rodar sincronamente no mesmo frame');
+    assert.equal(rafQueue.size, 1);
+
+    for (const [id, fn] of [...rafQueue.entries()]) {
+      rafQueue.delete(id);
+      fn();
+    }
+    assert.equal(env.doc.activeElement, inputEl, 'Foco deve ir para o input no animation frame');
+
+    // 2. Fechar antes do rAF cancela o agendamento sem mover foco atrasado
+    mgr.close({ restoreFocus: true });
+    assert.equal(env.doc.activeElement, trigger);
+    mgr.open('device-model', { forceOpen: true, triggerEl: trigger });
+    assert.equal(rafQueue.size, 1);
+    mgr.close({ restoreFocus: true });
+    assert.ok(cancelledRafs.length >= 1, 'rAF pendente deve ser cancelado ao fechar');
+    assert.equal(rafQueue.size, 0);
+
+    // 3. Escape em 2 níveis: 1º consome sugestão interna, 2º fecha folha e devolve foco ao gatilho
+    innerOpen = true;
+    mgr.open('device-model', { forceOpen: true, triggerEl: trigger });
+    for (const [id, fn] of [...rafQueue.entries()]) {
+      rafQueue.delete(id);
+      fn();
+    }
+    let preventedCount = 0;
+    mgr.handleKeyDown({
+      key: 'Escape',
+      defaultPrevented: false,
+      preventDefault() {
+        preventedCount += 1;
+      }
+    });
+    assert.equal(preventedCount, 1);
+    assert.equal(innerOpen, false);
+    assert.equal(mgr.isOpen(), true, '1º Escape deve fechar apenas camada interna e manter a folha aberta');
+
+    mgr.handleKeyDown({
+      key: 'Escape',
+      defaultPrevented: false,
+      preventDefault() {
+        preventedCount += 1;
+      }
+    });
+    assert.equal(preventedCount, 2);
+    assert.equal(mgr.isOpen(), false, '2º Escape deve fechar a folha');
+    assert.equal(env.doc.activeElement, trigger, '2º Escape deve restaurar foco no gatilho original');
+
+    mgr.destroy();
   });
 });

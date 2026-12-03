@@ -1952,9 +1952,45 @@ export function resolveKnownFamilySpecs(rawQueryOrModel) {
   return null;
 }
 
-async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) {
+function createAbortError(message = 'Consulta de dispositivo cancelada.') {
+  const err = new Error(message);
+  err.name = 'AbortError';
+  return err;
+}
+
+function isAbortError(err) {
+  return Boolean(err && typeof err === 'object' && err.name === 'AbortError');
+}
+
+function raceWithAbortSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener?.('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener?.('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener?.('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl, externalSignal = null) {
+  if (externalSignal?.aborted) {
+    throw createAbortError();
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener?.('abort', onExternalAbort, { once: true });
 
   try {
     const searchUrl = new URL(endpoint.url);
@@ -1970,9 +2006,11 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });
+    if (externalSignal?.aborted) throw createAbortError();
 
     if (!searchResp.ok) return null;
     const searchData = await searchResp.json();
+    if (externalSignal?.aborted) throw createAbortError();
     const hits = Array.isArray(searchData?.query?.search) ? searchData.query.search : [];
     if (hits.length === 0) return null;
 
@@ -1999,9 +2037,11 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });
+    if (externalSignal?.aborted) throw createAbortError();
 
     if (!pagesResp.ok) return null;
     const pagesData = await pagesResp.json();
+    if (externalSignal?.aborted) throw createAbortError();
     const pagesObj = pagesData?.query?.pages || {};
     const pagesList = Object.values(pagesObj).filter((p) => !p.missing);
 
@@ -2162,25 +2202,37 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
     return null;
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener?.('abort', onExternalAbort);
   }
 }
 
-async function loadGooglePlayRegistry(fetchImpl, registryUrl = GOOGLE_PLAY_DEVICES_CDN) {
+async function loadGooglePlayRegistry(
+  fetchImpl,
+  registryUrl = GOOGLE_PLAY_DEVICES_CDN,
+  externalSignal = null
+) {
+  if (externalSignal?.aborted) {
+    throw createAbortError();
+  }
   if (googlePlayCatalogPromise) {
-    return googlePlayCatalogPromise;
+    return raceWithAbortSignal(googlePlayCatalogPromise, externalSignal);
   }
 
   googlePlayCatalogPromise = (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener?.('abort', onExternalAbort, { once: true });
     try {
       const resp = await fetchImpl(registryUrl, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal
       });
+      if (externalSignal?.aborted) throw createAbortError();
       if (!resp.ok) return [];
       const rawMap = await resp.json();
+      if (externalSignal?.aborted) throw createAbortError();
       if (!rawMap || typeof rawMap !== 'object') return [];
 
       const entries = [];
@@ -2206,20 +2258,32 @@ async function loadGooglePlayRegistry(fetchImpl, registryUrl = GOOGLE_PLAY_DEVIC
         });
       }
       return entries;
-    } catch {
+    } catch (err) {
       googlePlayCatalogPromise = null;
+      if (isAbortError(err) || externalSignal?.aborted) {
+        throw createAbortError();
+      }
       return [];
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener?.('abort', onExternalAbort);
     }
   })();
 
-  return googlePlayCatalogPromise;
+  return raceWithAbortSignal(googlePlayCatalogPromise, externalSignal);
 }
 
-async function searchGooglePlayRegistry(query, queryTokens, fetchImpl, registryUrl) {
+async function searchGooglePlayRegistry(
+  query,
+  queryTokens,
+  fetchImpl,
+  registryUrl,
+  externalSignal = null
+) {
   if (queryTokens.length === 0) return null;
-  const entries = await loadGooglePlayRegistry(fetchImpl, registryUrl);
+  if (externalSignal?.aborted) throw createAbortError();
+  const entries = await loadGooglePlayRegistry(fetchImpl, registryUrl, externalSignal);
+  if (externalSignal?.aborted) throw createAbortError();
   if (!Array.isArray(entries) || entries.length === 0) return null;
 
   const coreQueryTokens = queryTokens.filter((t) => !ACCESSORY_NOISE_TOKENS.has(t));
@@ -2557,6 +2621,10 @@ export class DeviceSpecsService {
   }
 
   async lookupDevice(rawQuery, options = {}) {
+    const signal = options?.signal || null;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const brandId = options?.brandId || null;
     const scopedRaw = brandId ? scopeQueryToBrand(rawQuery, brandId) : rawQuery;
     const query = expandTolerantDeviceQuery(scopedRaw);
@@ -2596,12 +2664,15 @@ export class DeviceSpecsService {
     // 1. Wikipedia Online (Infobox desembrulhado + validação estrita de modelo)
     try {
       for (const endpoint of WIKI_ENDPOINTS) {
+        if (signal?.aborted) throw createAbortError();
         const foundDevice = await searchMediaWikiEndpoint(
           endpoint,
           query,
           queryTokens,
-          this.fetchImpl
+          this.fetchImpl,
+          signal
         );
+        if (signal?.aborted) throw createAbortError();
         if (foundDevice) {
           const payload = {
             status: 'found',
@@ -2613,7 +2684,10 @@ export class DeviceSpecsService {
           return payload;
         }
       }
-    } catch {
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) {
+        throw createAbortError();
+      }
       // Segue para o registro oficial do Google Play
     }
 
@@ -2621,12 +2695,15 @@ export class DeviceSpecsService {
 
     // 2. Google Play Certified Devices Registry (30.000+ modelos com filtro estrito de variante)
     try {
+      if (signal?.aborted) throw createAbortError();
       const registryDevice = await searchGooglePlayRegistry(
         query,
         queryTokens,
         this.fetchImpl,
-        this.googlePlayRegistryUrl
+        this.googlePlayRegistryUrl,
+        signal
       );
+      if (signal?.aborted) throw createAbortError();
       if (registryDevice) {
         const payload = {
           status: 'found',
@@ -2637,8 +2714,15 @@ export class DeviceSpecsService {
         this.sessionCache.set(cacheKey, payload);
         return payload;
       }
-    } catch {
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) {
+        throw createAbortError();
+      }
       hadNetworkError = true;
+    }
+
+    if (signal?.aborted) {
+      throw createAbortError();
     }
 
     // 3. Base Determinística de Famílias e Gerações Conhecidas (2015–2026)

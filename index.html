@@ -538,6 +538,107 @@
             </div>
           </div>
 
+          <!-- POPOVER 4: DIÁLOGO FOCADO DE MODELO DO APARELHO -->
+          <div
+            class="route-popover device-model-sheet hidden"
+            id="deviceModelSheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deviceModelSheetTitle"
+          >
+            <div class="route-popover-header">
+              <div class="route-popover-title-wrap">
+                <h2 class="route-popover-title" id="deviceModelSheetTitle">Modelo do aparelho</h2>
+                <p class="route-popover-subtitle" id="deviceModelSheetSubtitle">
+                  Digite ou escolha o modelo para consultar a capacidade Wi-Fi e 5G
+                </p>
+              </div>
+              <button
+                type="button"
+                class="route-close-btn"
+                id="closeDeviceModelSheetBtn"
+                aria-label="Fechar seleção de modelo"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- PASSO 2: BUSCA DO MODELO + AUTOCOMPLETE INSTANTÂNEO -->
+            <div class="device-step-block hidden" id="deviceModelStep">
+              <form class="device-search-form" id="deviceSearchForm" autocomplete="off">
+                <div class="control-group device-input-wrap">
+                  <label class="control-label" for="deviceQueryInput" id="deviceQueryLabel">
+                    Modelo do aparelho
+                  </label>
+                  <input
+                    type="text"
+                    id="deviceQueryInput"
+                    class="control-input"
+                    maxlength="80"
+                    disabled
+                    placeholder="Selecione uma marca acima..."
+                  />
+                </div>
+                <button type="submit" class="btn-secondary" id="deviceSearchBtn" disabled>
+                  Consultar
+                </button>
+              </form>
+
+              <div
+                id="deviceFeedback"
+                class="device-feedback hidden"
+                role="status"
+                aria-live="polite"
+              ></div>
+
+              <div class="device-fallback-row">
+                <a
+                  id="deviceGoogleLink"
+                  class="device-fallback-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled="true"
+                >
+                  Seu dispositivo não aparece? Pesquisar no Google <span aria-hidden="true">↗</span>
+                  <span class="sr-only">(abre em nova aba)</span>
+                </a>
+                <span class="device-fallback-hint">
+                  Abre o Google em nova aba com o modelo digitado.
+                </span>
+              </div>
+
+              <!-- SUGESTÕES COERENTES EM TEMPO REAL A CADA TECLA -->
+              <div class="device-suggestions-box hidden" id="deviceSuggestionsBox">
+                <div class="device-suggestions-header">
+                  <span class="device-suggestions-title" id="deviceSuggestionsTitle">
+                    Modelos sugeridos:
+                  </span>
+                </div>
+                <div
+                  class="device-chips"
+                  id="deviceLiveSuggestions"
+                  role="listbox"
+                  aria-label="Sugestões de modelos compatíveis com a escrita"
+                ></div>
+              </div>
+            </div>
+          </div>
+
           <div class="route-popover-backdrop hidden" id="routePopoverBackdrop" aria-hidden="true"></div>
         </div>
 
@@ -1462,66 +1563,6 @@
                   role="radiogroup"
                   aria-label="Marca do dispositivo"
                 ></div>
-              </div>
-
-              <!-- PASSO 2: BUSCA DO MODELO + AUTOCOMPLETE INSTANTÂNEO -->
-              <div class="device-step-block hidden" id="deviceModelStep">
-                <form class="device-search-form" id="deviceSearchForm" autocomplete="off">
-                  <div class="control-group device-input-wrap">
-                    <label class="control-label" for="deviceQueryInput" id="deviceQueryLabel">
-                      Modelo do aparelho
-                    </label>
-                    <input
-                      type="text"
-                      id="deviceQueryInput"
-                      class="control-input"
-                      maxlength="80"
-                      disabled
-                      placeholder="Selecione uma marca acima..."
-                    />
-                  </div>
-                  <button type="submit" class="btn-secondary" id="deviceSearchBtn" disabled>
-                    Consultar
-                  </button>
-                </form>
-
-                <div
-                  id="deviceFeedback"
-                  class="device-feedback hidden"
-                  role="status"
-                  aria-live="polite"
-                ></div>
-
-                <div class="device-fallback-row">
-                  <a
-                    id="deviceGoogleLink"
-                    class="device-fallback-link"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-disabled="true"
-                  >
-                    Seu dispositivo não aparece? Pesquisar no Google <span aria-hidden="true">↗</span>
-                    <span class="sr-only">(abre em nova aba)</span>
-                  </a>
-                  <span class="device-fallback-hint">
-                    Abre o Google em nova aba com o modelo digitado.
-                  </span>
-                </div>
-
-                <!-- SUGESTÕES COERENTES EM TEMPO REAL A CADA TECLA -->
-                <div class="device-suggestions-box hidden" id="deviceSuggestionsBox">
-                  <div class="device-suggestions-header">
-                    <span class="device-suggestions-title" id="deviceSuggestionsTitle">
-                      Modelos sugeridos:
-                    </span>
-                  </div>
-                  <div
-                    class="device-chips"
-                    id="deviceLiveSuggestions"
-                    role="listbox"
-                    aria-label="Sugestões de modelos compatíveis com a escrita"
-                  ></div>
-                </div>
               </div>
 
               <div id="deviceResultPanel" class="device-result-panel hidden"></div>
