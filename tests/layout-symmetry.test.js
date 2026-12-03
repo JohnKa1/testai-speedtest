@@ -63,8 +63,8 @@ test('padronização dos botões do medidor: altura >= 48px e border-radius var(
   );
   assert.match(
     simpleCss,
-    /\.simple-cta-row\s+\.btn-primary,\s*\.simple-cta-row\s+\.btn-secondary\s*\{[^}]*min-height:\s*48px;[^}]*border-radius:\s*var\(--r-item\);/s,
-    '.simple-cta-row deve padronizar altura 48px e border-radius: var(--r-item) entre botão principal e secundários'
+    /\.simple-primary-action\s+\.btn-primary,\s*\.simple-primary-action\s+\.simple-cancel-btn,\s*\.simple-secondary-actions\s+\.btn-secondary\s*\{[^}]*min-height:\s*48px;[^}]*border-radius:\s*var\(--r-item\);/s,
+    '.simple-primary-action e .simple-secondary-actions devem padronizar altura 48px e border-radius: var(--r-item) entre botão principal e secundários'
   );
 });
 
@@ -127,7 +127,7 @@ test('responsivo 360px e conformidade estrita de tokens CSS sem hex/rgba hardcod
   assert.match(responsiveCss, /@media\s*\(max-width:\s*480px\)/);
   assert.match(
     responsiveCss,
-    /@media\s*\(max-width:\s*480px\)[\s\S]*\.simple-cta-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/
+    /@media\s*\(max-width:\s*480px\)[\s\S]*\.simple-secondary-actions\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/
   );
   assert.match(
     responsiveCss,

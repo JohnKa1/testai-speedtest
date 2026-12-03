@@ -1,11 +1,11 @@
-const CACHE_NAME = 'testai-static-v4';
+const CACHE_NAME = 'testai-static-v5';
 const CACHE_PREFIX = 'testai-static-';
 
 const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest'];
 
 /**
  * Determina se uma requisição deve ignorar completamente o Service Worker.
- * Regra crítica: nunca interceptar medições (/download, /upload, /ping, /api/*),
+ * Regra crítica: nunca interceptar medições (/download, /upload, /ping, /meta, /api/*),
  * /metrics, /config.json, arquivos de rastreio/erro (/robots.txt, /sitemap.xml, /404.html),
  * variantes ?embed=*, speed.cloudflare.com ou métodos diferentes de GET.
  *
@@ -44,6 +44,7 @@ function shouldBypassRequest(request, currentOrigin) {
     pathname === '/download' ||
     pathname === '/upload' ||
     pathname === '/ping' ||
+    pathname === '/meta' ||
     pathname === '/metrics' ||
     pathname === '/config.json' ||
     pathname === '/robots.txt' ||
@@ -87,10 +88,13 @@ async function networkFirst(request) {
       request.mode === 'navigate'
         ? await fetch(request, { cache: 'no-cache' })
         : await fetch(request);
+    const cacheControl = (response?.headers?.get?.('cache-control') || '').toLowerCase();
+    const hasPrivateOrNoStore = /\b(no-store|private)\b/.test(cacheControl);
     if (
       response &&
       response.ok &&
       response.status === 200 &&
+      !hasPrivateOrNoStore &&
       (!response.type || response.type === 'basic') &&
       typeof response.clone === 'function'
     ) {

@@ -597,7 +597,13 @@ export class SpeedTestService {
 
   /**
    * @param {string} [profileId]
-   * @param {{ linkType?: string, contractedMbps?: number | null, notes?: string }} [context]
+   * @param {{
+   *   linkType?: string,
+   *   contractedMbps?: number | null,
+   *   notes?: string,
+   *   network?: any,
+   *   server?: any
+   * }} [context]
    */
   start(profileId = 'standard', context = {}) {
     if (this.running) {
@@ -636,6 +642,7 @@ export class SpeedTestService {
     const cfg = this.runtimeConfig || getRuntimeConfig();
     const measurementMode = cfg.measurementMode === 'commercial' ? 'commercial' : 'sustained';
     const routeType = resolveRuntimeRoute(cfg);
+    const serverProtocol = cfg.serverProtocol === 'librespeed' ? 'librespeed' : 'default';
     const baseOpts = baseProfile.options;
     const isCommercial = measurementMode === 'commercial';
     const profile = {
@@ -644,6 +651,7 @@ export class SpeedTestService {
         ...baseOpts,
         measurementMode,
         routeType,
+        serverProtocol,
         downloadConcurrency: isCommercial
           ? clampParallelStreams(cfg.parallelStreams?.download, baseOpts.downloadConcurrency)
           : baseOpts.downloadConcurrency,
@@ -818,13 +826,24 @@ export class SpeedTestService {
     }
   }
 
-  async _probeLatencyOnce({ urlBase, during, pingTimeoutMs, signal, isLoaded, onOutcome }) {
+  async _probeLatencyOnce({
+    urlBase,
+    during,
+    pingTimeoutMs,
+    signal,
+    isLoaded,
+    serverProtocol = 'default',
+    onOutcome
+  }) {
     if (signal?.aborted) {
       onOutcome?.({ status: 'aborted', nextHopProtocol: null });
       return null;
     }
 
-    const url = buildProbeUrl(urlBase, { bytes: 0, during });
+    const url =
+      serverProtocol === 'librespeed'
+        ? buildProbeUrl(urlBase, { cors: 'true', during })
+        : buildProbeUrl(urlBase, { bytes: 0, during });
     const linked = createLinkedController(signal);
     let timedOut = false;
     const reqTimer = globalThis.setTimeout(() => {
@@ -943,6 +962,7 @@ export class SpeedTestService {
       pingTimeoutMs,
       signal,
       isLoaded: false,
+      serverProtocol: opts.serverProtocol,
       onOutcome: (meta) => {
         warmupProtocol = meta?.nextHopProtocol || null;
         if (meta?.headerRoute === 'on-net') {
@@ -980,6 +1000,7 @@ export class SpeedTestService {
         pingTimeoutMs,
         signal,
         isLoaded: false,
+        serverProtocol: opts.serverProtocol,
         onOutcome: (meta) => {
           probeOutcome = meta?.status || null;
           probeProtocol = meta?.nextHopProtocol || null;
@@ -1016,6 +1037,7 @@ export class SpeedTestService {
     pingTimeoutMs,
     stopAt,
     signal,
+    serverProtocol = 'default',
     counters,
     onSample
   }) {
@@ -1031,6 +1053,7 @@ export class SpeedTestService {
         pingTimeoutMs,
         signal,
         isLoaded: true,
+        serverProtocol,
         onOutcome: (meta) => {
           probeOutcome = meta?.status || null;
         }
@@ -1049,9 +1072,17 @@ export class SpeedTestService {
     stallTimeoutMs,
     stopAt,
     phaseSignal,
+    serverProtocol = 'default',
     onBytesReceived
   }) {
-    const url = buildProbeUrl(urlBase, { bytes: chunkBytes, w: workerId });
+    const url =
+      serverProtocol === 'librespeed'
+        ? buildProbeUrl(urlBase, {
+            cors: 'true',
+            ckSize: Math.max(1, Math.min(100, Math.round(chunkBytes / 1_048_576))),
+            w: workerId
+          })
+        : buildProbeUrl(urlBase, { bytes: chunkBytes, w: workerId });
     const linked = createLinkedController(phaseSignal);
     let lastProgressAt = performance.now();
     let stalled = false;
@@ -1181,6 +1212,7 @@ export class SpeedTestService {
           stallTimeoutMs: opts.downloadStallTimeoutMs || 2000,
           stopAt,
           phaseSignal,
+          serverProtocol: opts.serverProtocol,
           onBytesReceived: (len) => {
             totalBytes += len;
             accumulator.state.totalDownloadBytes += len;
@@ -1212,6 +1244,7 @@ export class SpeedTestService {
           pingTimeoutMs: Math.max(opts.pingTimeoutMs || 1200, 1800),
           stopAt,
           signal: phaseSignal,
+          serverProtocol: opts.serverProtocol,
           counters: accumulator.state.latencyProbeCounters.download,
           onSample: (rttMs) => accumulator.state.downloadLoadedLatencies.push(rttMs)
         })
@@ -1500,7 +1533,10 @@ export class SpeedTestService {
 
         const chunkSize = currentChunkBytes;
         const payload = this._getUploadPayload(chunkSize);
-        const url = buildProbeUrl(opts.uploadApiUrl, { w: workerId });
+        const url =
+          opts.serverProtocol === 'librespeed'
+            ? buildProbeUrl(opts.uploadApiUrl, { cors: 'true', w: workerId })
+            : buildProbeUrl(opts.uploadApiUrl, { w: workerId });
 
         const result = useXhr
           ? await this._uploadChunkWithXhr({
@@ -1563,6 +1599,7 @@ export class SpeedTestService {
           pingTimeoutMs: Math.max(opts.pingTimeoutMs || 1200, 1800),
           stopAt,
           signal: phaseSignal,
+          serverProtocol: opts.serverProtocol,
           counters: accumulator.state.latencyProbeCounters.upload,
           onSample: (rttMs) => accumulator.state.uploadLoadedLatencies.push(rttMs)
         })
@@ -1774,7 +1811,7 @@ export class SpeedTestService {
   /**
    * @param {Record<string, any>} results
    * @param {any} profile
-   * @param {{ linkType?: string, contractedMbps?: number | null, notes?: string }} context
+   * @param {{ linkType?: string, contractedMbps?: number | null, notes?: string, network?: any, server?: any }} context
    * @param {boolean} incomplete
    * @returns {import('../types.js').SpeedTestResult}
    */
@@ -1896,6 +1933,8 @@ export class SpeedTestService {
             : null,
         notes: typeof context.notes === 'string' ? context.notes.trim() : ''
       },
+      ...(context?.network ? { network: context.network } : {}),
+      ...(context?.server ? { server: context.server } : {}),
       metrics: consolidatedMetrics,
       stats: {
         download: computeStats(steadyDlPoints.map((p) => p.mbps)),

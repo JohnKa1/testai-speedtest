@@ -167,8 +167,11 @@ export function isPrivateOrReservedIp(ip) {
       return true;
     }
 
-    // ::/96 (IPv4-compatible IPv6) e ::ffff:0:0/96 (IPv4-mapped IPv6)
+    // ::/96 (IPv4-compatible), ::ffff:0:0/96 (IPv4-mapped) e ::ffff:0:0:0/96 (IPv4-translated RFC 2765)
     if (allZeroPrefix && (g[5] === 0 || g[5] === 0xffff)) {
+      return true;
+    }
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) {
       return true;
     }
 
@@ -181,9 +184,20 @@ export function isPrivateOrReservedIp(ip) {
     // ff00::/8 (Multicast)
     if ((g[0] & 0xff00) === 0xff00) return true;
 
-    // 2001:db8::/32 (Documentação) e 100::/64 (Discard-only)
-    if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+    // 2001:db8::/32 (Documentação), 2001::/32 (Teredo) e 100::/64 (Discard-only)
+    if (g[0] === 0x2001 && (g[1] === 0x0db8 || g[1] === 0x0000)) return true;
     if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+
+    // 6to4 (2002::/16) encapsulando IPv4 privado/reservado
+    if (g[0] === 0x2002) {
+      const sixToFourOctets = [
+        (g[1] >>> 8) & 0xff,
+        g[1] & 0xff,
+        (g[2] >>> 8) & 0xff,
+        g[2] & 0xff
+      ];
+      return isPrivateOrReservedIpv4Octets(sixToFourOctets);
+    }
 
     // NAT64 (64:ff9b::/96 e 64:ff9b:1::/48)
     const isNat64 =

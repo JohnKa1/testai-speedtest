@@ -94,7 +94,7 @@ test('divulgação progressiva: bloco "Pronto para o seu dia a dia?" visível e 
   const specs = [
     {
       detailsId: 'recentHistoryDisclosure',
-      summaryLabel: 'Histórico recente',
+      summaryLabel: 'Histórico da sessão',
       innerMarker: 'id="recentHistorySection"'
     },
     {

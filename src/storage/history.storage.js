@@ -9,6 +9,11 @@ import {
   getRuntimeConfig,
   resolveRuntimeRoute
 } from '../services/runtime-config.js';
+import {
+  computeResultVerificationCode,
+  DEFAULT_IP_SHARE_MODE,
+  formatClientIpForDisplay
+} from '../services/client-network.service.js';
 import { evaluateSimpleStability } from '../diagnostics/capability-advisor.js';
 import {
   evaluateLoadedLatencySpikes,
@@ -31,6 +36,26 @@ export const UNIFIED_HISTORY_KEY = 'testai_history_v2';
 export const LEGACY_HISTORY_V1_KEY = 'testai:history:v1';
 export const HISTORY_SCHEMA_VERSION = 2;
 export const MAX_RECORDS = 100;
+
+/** @type {import('../types.js').HistoryRecord[]} */
+let sessionHistoryRecords = [];
+
+/**
+ * Remove exclusivamente chaves de histórico persistente de medições do navegador,
+ * sem apagar servidores personalizados ou preferências funcionais permitidas.
+ *
+ * @param {Storage | null} [storage]
+ */
+export function purgeDisallowedPersistedHistory(storage) {
+  const store = resolveStorage(storage);
+  if (!store || typeof store.removeItem !== 'function') return;
+  try {
+    store.removeItem(UNIFIED_HISTORY_KEY);
+    store.removeItem(LEGACY_HISTORY_V1_KEY);
+  } catch {
+    // noop
+  }
+}
 
 function resolveStorage(storage) {
   if (storage === null) return null;
@@ -310,87 +335,20 @@ function parseStoredArray(storage, key) {
 }
 
 export function loadHistory(storage) {
-  const store = resolveStorage(storage);
-  if (!store) return [];
-
-  const v2Parsed = parseStoredArray(store, UNIFIED_HISTORY_KEY);
-  const v1Parsed = parseStoredArray(store, LEGACY_HISTORY_V1_KEY);
-
-  if (v2Parsed.items.length === 0 && v1Parsed.items.length === 0) {
-    return [];
-  }
-
-  /** @type {Map<string, import('../types.js').HistoryRecord>} */
-  const byId = new Map();
-  let needsRewrite = v1Parsed.hadKey;
-
-  for (const item of v2Parsed.items) {
-    if (item?.schemaVersion !== HISTORY_SCHEMA_VERSION) {
-      needsRewrite = true;
-    }
-    const norm = normalizeHistoryRecord(item);
-    if (norm && !byId.has(norm.id)) {
-      byId.set(norm.id, norm);
-    }
-  }
-
-  for (const legacyItem of v1Parsed.items) {
-    const normLegacy = normalizeHistoryRecord(legacyItem);
-    if (!normLegacy) continue;
-    if (byId.has(normLegacy.id)) {
-      const merged = mergeDuplicateRecord(byId.get(normLegacy.id), normLegacy);
-      if (merged) byId.set(normLegacy.id, merged);
-    } else {
-      byId.set(normLegacy.id, normLegacy);
-    }
-  }
-
-  const unified = [...byId.values()];
-  if (v1Parsed.items.length > 0 && v2Parsed.items.length > 0) {
-    unified.sort((a, b) => {
-      const ta = Date.parse(a.timestamp);
-      const tb = Date.parse(b.timestamp);
-      if (Number.isFinite(ta) && Number.isFinite(tb)) {
-        return tb - ta;
-      }
-      return 0;
-    });
-  }
-
-  const trimmed = unified.slice(0, MAX_RECORDS);
-
-  if (needsRewrite) {
-    saveHistory(trimmed, store);
-    if (typeof store.removeItem === 'function') {
-      try {
-        store.removeItem(LEGACY_HISTORY_V1_KEY);
-      } catch {
-        // noop
-      }
-    }
-  }
-
-  return trimmed;
+  purgeDisallowedPersistedHistory(storage);
+  return [...sessionHistoryRecords];
 }
 
 export function saveHistory(records, storage) {
-  const store = resolveStorage(storage);
-  if (!store || typeof store.setItem !== 'function') return false;
-  try {
-    const normalized = Array.isArray(records)
-      ? records
-          .map((item) => normalizeHistoryRecord(item))
-          .filter((item) => item !== null)
-          .slice(0, MAX_RECORDS)
-      : [];
-    store.setItem(UNIFIED_HISTORY_KEY, JSON.stringify(normalized));
-    if (typeof store.removeItem === 'function') {
-      store.removeItem(LEGACY_HISTORY_V1_KEY);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  purgeDisallowedPersistedHistory(storage);
+  const normalized = Array.isArray(records)
+    ? records
+        .map((item) => normalizeHistoryRecord(item))
+        .filter((item) => item !== null)
+        .slice(0, MAX_RECORDS)
+    : [];
+  sessionHistoryRecords = normalized;
+  return true;
 }
 
 /**
@@ -486,7 +444,7 @@ export function toHistoryRecord(result, diagnosis = null, gaming = null, runtime
     durationMs: result?.durationMs ?? 0,
     ispName: readString(result?.ispName ?? cfg?.ispName, DEFAULT_RUNTIME_CONFIG.ispName),
     serverLabel: readString(
-      result?.serverLabel ?? cfg?.serverLabel,
+      result?.server?.label ?? result?.serverLabel ?? cfg?.serverLabel,
       DEFAULT_RUNTIME_CONFIG.serverLabel
     ),
     routeType,
@@ -550,15 +508,8 @@ export function deleteHistoryRecord(id, storage) {
 }
 
 export function clearHistory(storage) {
-  const store = resolveStorage(storage);
-  if (store) {
-    try {
-      store.removeItem?.(UNIFIED_HISTORY_KEY);
-      store.removeItem?.(LEGACY_HISTORY_V1_KEY);
-    } catch {
-      // noop
-    }
-  }
+  sessionHistoryRecords = [];
+  purgeDisallowedPersistedHistory(storage);
   return [];
 }
 
@@ -707,13 +658,19 @@ export function buildTechnicalReportTxt(
       : resolveRuntimeRoute(cfg);
   const ispName = readString(cfg?.ispName, DEFAULT_RUNTIME_CONFIG.ispName);
   const serverLabel = readString(
-    cfg?.serverLabel,
+    result?.server?.label ?? cfg?.serverLabel,
     routeType === 'on-net' ? 'On-Net Server' : DEFAULT_RUNTIME_CONFIG.serverLabel
   );
   const targetDescription =
     routeType === 'on-net'
       ? `${serverLabel} (${ispName} · Servidor Local On-Net)`
       : `${serverLabel} (Rota Externa Off-Net · Cloudflare Edge)`;
+  const rawIp = readString(result?.network?.ip ?? cfg?.clientNetwork?.ip, '');
+  const ipShareMode = result?.network?.ipShareMode || cfg?.ipShareMode || DEFAULT_IP_SHARE_MODE;
+  const displayIp = rawIp ? formatClientIpForDisplay(rawIp, ipShareMode) : null;
+  const sessionCode = displayIp
+    ? computeResultVerificationCode(result, displayIp, ipShareMode)
+    : null;
 
   const speedMeta = getCanonicalSpeedMeta(result.measurementMode);
   const dlLabel = `Download (${speedMeta.shortLabel})`.padEnd(22, ' ');
@@ -765,6 +722,11 @@ export function buildTechnicalReportTxt(
     `Sessão ID       : ${result.id}`,
     `Data / Hora     : ${formatDateTime(result.timestamp)}`,
     `Destino de Teste: ${targetDescription}`,
+    ...(displayIp
+      ? [
+          `IP da Sessão    : ${displayIp}${sessionCode ? ` (Sessão #${sessionCode})` : ''}`
+        ]
+      : []),
     `Perfil          : ${result.profile?.label || 'Padrão'}`,
     `Duração         : ${formatDuration(result.durationMs)}`,
     `Volume Transfer.: ${formatBytes(result.transfer?.totalBytes)}`,

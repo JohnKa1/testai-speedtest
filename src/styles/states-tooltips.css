@@ -114,6 +114,49 @@
     opacity: 1;
     transform: translateY(0);
   }
+
+  @keyframes routePopoverIn {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .route-popover:not(.hidden) {
+    animation: routePopoverIn var(--dur-snappy) var(--ease-noc) forwards;
+  }
+
+  @keyframes routeRadarSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .route-scan-btn.is-scanning .route-radar-icon,
+  .route-scan-btn.is-scanning .ip-refresh-icon {
+    animation: routeRadarSpin 0.9s linear infinite;
+  }
+
+  @keyframes ipDotPulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 var(--ok-pulse-ring);
+    }
+    50% {
+      box-shadow: 0 0 0 5px transparent;
+    }
+  }
+
+  .ip-verified-dot:not(.hidden) {
+    animation: ipDotPulse 2.4s var(--ease-noc) infinite;
+  }
 }
 
 [data-tip] {

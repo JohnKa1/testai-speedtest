@@ -339,13 +339,14 @@ describe('TestAi — Validação Obrigatória da Onda 2 (Spike Guard, 4 Classifi
       ])
     });
 
-    const migratedAll = loadHistory(storage);
-    assert.equal(migratedAll.length, 2);
-    assert.equal(storage.hasKey(LEGACY_HISTORY_V1_KEY), false, 'Chave legada v1 deve ser migrada e removida');
-    assert.ok(migratedAll.every((r) => r.schemaVersion === 2));
-    assert.equal(loadHistoryEntries(storage).length, 2);
+    clearAdvancedHistory(storage);
+    const purgedOnLoad = loadHistory(storage);
+    assert.equal(purgedOnLoad.length, 0);
+    assert.equal(storage.hasKey(LEGACY_HISTORY_V1_KEY), false, 'Chave legada v1 deve ser expurgada');
+    assert.equal(storage.hasKey(UNIFIED_HISTORY_KEY), false, 'Chave persistida v2 deve ser expurgada pela política de privacidade');
+    assert.equal(loadHistoryEntries(storage).length, 0);
 
-    // 5b. Novo registro On-Net persiste sustainedDownloadMbps, sustainedUploadMbps, loadedSpikes, latencyProbes e stability
+    // 5b. Novo registro On-Net mantém sustainedDownloadMbps, sustainedUploadMbps, loadedSpikes, latencyProbes e stability apenas em RAM
     const onNetCfg = {
       ispName: 'FibraSul Telecom',
       serverLabel: 'POP Matriz 10G',
@@ -372,8 +373,9 @@ describe('TestAi — Validação Obrigatória da Onda 2 (Spike Guard, 4 Classifi
     saveHistoryEntry(rec, storage);
     const afterSaveAdv = loadHistory(storage);
     const afterSaveSimple = loadHistoryEntries(storage);
-    assert.equal(afterSaveAdv.length, 3);
-    assert.equal(afterSaveSimple.length, 3);
+    assert.equal(storage.hasKey(UNIFIED_HISTORY_KEY), false, 'Histórico não deve ser persistido em localStorage');
+    assert.equal(afterSaveAdv.length, 1);
+    assert.equal(afterSaveSimple.length, 1);
     assert.equal(afterSaveAdv[0].schemaVersion, 2);
     assert.equal(afterSaveAdv[0].routeType, 'on-net');
     assert.equal(afterSaveAdv[0].sustainedDownloadMbps, 590.2);

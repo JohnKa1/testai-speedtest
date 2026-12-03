@@ -14,6 +14,11 @@ import {
   setText
 } from '../utils/formatters.js';
 import { METRIC_STATUS } from '../utils/validators.js';
+import {
+  DEFAULT_IP_SHARE_MODE,
+  formatClientIpForDisplay,
+  IP_SHARE_MODES
+} from '../services/client-network.service.js';
 
 export function resetDiagnosticsAndTechnicalUI() {
   document.getElementById('diagnosticEmpty')?.classList.remove('hidden');
@@ -174,8 +179,9 @@ export function renderDiagnosticsAndGaming(diagnosis, gaming, state) {
 
 /**
  * @param {import('../types.js').SpeedTestResult} result
+ * @param {any} [runtimeConfig]
  */
-export function renderTechnicalPanel(result) {
+export function renderTechnicalPanel(result, runtimeConfig = null) {
   const tbody = document.getElementById('techMetricsBody');
   const ctxGrid = document.getElementById('techContextGrid');
   if (!tbody || !ctxGrid) return;
@@ -308,6 +314,21 @@ export function renderTechnicalPanel(result) {
     tbody.appendChild(tr);
   });
 
+  const activeIpShareMode =
+    runtimeConfig?.ipShareMode || result.network?.ipShareMode || DEFAULT_IP_SHARE_MODE;
+  const rawSessionIp = result.network?.ip ?? runtimeConfig?.clientNetwork?.ip ?? null;
+  const sessionIpMeta =
+    activeIpShareMode === IP_SHARE_MODES.HIDDEN
+      ? [['IP da Sessão', 'Oculto']]
+      : rawSessionIp
+        ? [
+            [
+              'IP da Sessão',
+              formatClientIpForDisplay(rawSessionIp, activeIpShareMode) || 'Oculto'
+            ]
+          ]
+        : [];
+
   clearElement(ctxGrid);
   const metaItems = [
     ['Data / Hora', formatDateTime(result.timestamp)],
@@ -316,6 +337,8 @@ export function renderTechnicalPanel(result) {
     ['Dados Upload', formatBytes(result.transfer.totalUploadBytes)],
     ['Perfil Executado', result.profile.label],
     ['Meio Declarado', result.context.linkType],
+    ...(result.server?.label ? [['Servidor Utilizado', result.server.label]] : []),
+    ...sessionIpMeta,
     ...(isCommercial
       ? [
           ['Modo de Medição', 'Comercial (P90 · NAT Boost)'],

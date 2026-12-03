@@ -71,6 +71,47 @@
  */
 
 /**
+ * @typedef {Object} ClientNetworkInfo
+ * @property {boolean} ok
+ * @property {string | null} ip
+ * @property {0 | 4 | 6} ipVersion
+ * @property {string | null} isp
+ * @property {string | null} asn
+ * @property {string | null} city
+ * @property {string | null} region
+ * @property {string | null} country
+ * @property {string | null} colo
+ * @property {number | null} latitude
+ * @property {number | null} longitude
+ * @property {string} source
+ * @property {string} fetchedAt
+ */
+
+/**
+ * @typedef {Object} MeasurementServerInfo
+ * @property {string} id
+ * @property {string} name
+ * @property {string} shortName
+ * @property {string} provider
+ * @property {string} city
+ * @property {string} country
+ * @property {string} region
+ * @property {'cloudflare' | 'testai' | 'librespeed'} protocol
+ * @property {'on-net' | 'off-net-fallback'} routeType
+ * @property {boolean} isAnycast
+ * @property {boolean} [isCustom]
+ * @property {number | null} lat
+ * @property {number | null} lon
+ * @property {string | null} [colo]
+ * @property {number | null} [pingMs]
+ * @property {boolean | null} [reachable]
+ * @property {'good' | 'warning' | 'danger' | 'neutral'} [tone]
+ * @property {number | null} [distanceKm]
+ * @property {string | null} [probedAt]
+ * @property {{ down: string, up: string, ping: string, meta: string | null }} endpoints
+ */
+
+/**
  * @typedef {Object} SpeedTestResult
  * @property {string} id
  * @property {string} timestamp
@@ -81,6 +122,23 @@
  * @property {'on-net' | 'off-net-fallback'} [routeType]
  * @property {{ download: number, upload: number }} [parallelStreams]
  * @property {{ linkType: string, contractedMbps: number | null, notes: string }} context
+ * @property {{
+ *   ip?: string | null,
+ *   ipShareMode?: 'full' | 'masked' | 'hidden',
+ *   isp?: string | null,
+ *   asn?: string | null,
+ *   city?: string | null,
+ *   region?: string | null,
+ *   country?: string | null,
+ *   colo?: string | null
+ * } | null} [network]
+ * @property {{
+ *   id?: string,
+ *   label?: string,
+ *   protocol?: string,
+ *   pingMs?: number | null,
+ *   colo?: string | null
+ * } | null} [server]
  * @property {SpeedTestMetrics} metrics
  * @property {{
  *   download: DescriptiveStats | null,

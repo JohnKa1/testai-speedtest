@@ -123,6 +123,16 @@
   --glass-blush-top: rgba(255, 255, 255, 0.09);
   --glass-blush-corner: rgba(255, 255, 255, 0.05);
 
+  /* Popovers de rota/servidores e identidade IP */
+  --popover-bg: rgba(12, 14, 20, 0.94);
+  --popover-border: rgba(255, 255, 255, 0.16);
+  --popover-shadow: 0 22px 54px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.50);
+  --route-hover-bg: rgba(255, 255, 255, 0.06);
+  --ip-badge-bg: rgba(16, 19, 27, 0.88);
+  --ip-verified-glow: 0 0 10px rgba(16, 185, 129, 0.45);
+  --signal-bar-muted: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+
   --bg-glow-1: rgba(255, 255, 255, 0.11);
   --bg-glow-2: rgba(226, 232, 240, 0.08);
   --bg-glow-3: rgba(255, 255, 255, 0.07);

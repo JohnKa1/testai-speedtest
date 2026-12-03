@@ -193,20 +193,283 @@
           </div>
         </section>
 
-        <!-- BARRA DE PROGRESSO COMPARTILHADA + SELO DISCRETO DE ROTA -->
+        <!-- BARRA DE PROGRESSO COMPARTILHADA + SELETOR DE ROTA/SERVIDOR & IP DO USUÁRIO -->
         <div class="route-status-bar" id="routeStatusBar">
-          <span
-            class="route-origin-badge tone-warning"
-            id="routeOriginBadge"
-            data-route="off-net-fallback"
-            role="status"
-            tabindex="0"
-            title="Medição Off-Net: o teste utiliza a borda externa Cloudflare Anycast (modo demonstração ou fallback, sujeito a rotas externas ao seu provedor)."
-            aria-label="Rota Externa Cloudflare. Medição Off-Net até a borda Cloudflare Anycast."
+          <div class="route-pill-cluster">
+            <button
+              type="button"
+              class="route-origin-badge tone-warning"
+              id="routeOriginBadge"
+              data-route="off-net-fallback"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="serverSelectorPopover"
+              title="Escolher servidor de medição ou detectar o mais próximo automaticamente."
+              aria-label="Rota Externa Cloudflare. Clique para escolher ou detectar o servidor mais próximo."
+            >
+              <span class="route-origin-dot" aria-hidden="true"></span>
+              <span id="routeOriginText">Rota Externa • Cloudflare</span>
+              <span class="route-ping-chip mono hidden" id="routePingChip"></span>
+              <svg
+                class="ui-icon ui-icon-sm route-chevron-icon"
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="ip-identity-badge"
+              id="userIpBadge"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="ipIdentityPopover"
+              title="Exibe o IP detectado nesta sessão e a preferência de privacidade para compartilhamento."
+              aria-label="Identidade IP da conexão"
+            >
+              <svg
+                class="ui-icon ui-icon-sm ip-shield-icon"
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
+              <span class="ip-badge-prefix">IP</span>
+              <span class="ip-badge-value mono" id="userIpText">Detectando...</span>
+              <span class="ip-verified-dot hidden" id="userIpDot" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <!-- POPOVER 1: SELETOR INTELIGENTE DE SERVIDORES -->
+          <div
+            class="route-popover server-popover hidden"
+            id="serverSelectorPopover"
+            role="dialog"
+            aria-label="Selecionar servidor de medição"
           >
-            <span class="route-origin-dot" aria-hidden="true"></span>
-            <span id="routeOriginText">Rota Externa • Cloudflare</span>
-          </span>
+            <div class="route-popover-header">
+              <div class="route-popover-title-wrap">
+                <h2 class="route-popover-title">Servidores de Medição</h2>
+                <p class="route-popover-subtitle" id="serverRegionLabel">
+                  Detectando servidores próximos...
+                </p>
+              </div>
+              <div class="route-popover-header-actions">
+                <button
+                  type="button"
+                  class="route-scan-btn"
+                  id="autoDetectServersBtn"
+                  title="Redetectar servidores mais próximos"
+                >
+                  <svg
+                    class="ui-icon ui-icon-sm route-radar-icon"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" />
+                    <path d="M4 6h.01" />
+                    <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" />
+                    <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" />
+                    <path d="M12 18h.01" />
+                    <circle cx="12" cy="12" r="2" />
+                    <path d="m13.41 10.59 5.66-5.66" />
+                  </svg>
+                  <span class="btn-label">Mais próximo</span>
+                </button>
+                <button
+                  type="button"
+                  class="route-close-btn"
+                  id="closeServerPopoverBtn"
+                  aria-label="Fechar seletor de servidores"
+                >
+                  <svg
+                    class="ui-icon ui-icon-sm"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <form class="custom-server-form" id="customServerForm" autocomplete="off">
+              <div class="custom-server-input-wrap">
+                <input
+                  type="text"
+                  id="customServerInput"
+                  class="control-input custom-server-input"
+                  maxlength="160"
+                  placeholder="Buscar servidor ou digitar host HTTPS compatível (ex.: speed.seuprovedor.com.br)"
+                  aria-label="Buscar servidor ou digitar endereço HTTPS liberado"
+                />
+              </div>
+              <button type="submit" class="btn-secondary custom-server-submit" id="customServerBtn">
+                Validar
+              </button>
+            </form>
+            <p class="custom-server-feedback hidden" id="customServerFeedback" role="status" aria-live="polite"></p>
+
+            <button
+              type="button"
+              class="server-auto-row active"
+              id="autoSelectServerBtn"
+            >
+              <span class="server-auto-main">
+                <span class="server-auto-title">Automático • Mais próximo</span>
+                <span class="server-auto-meta mono" id="autoBestServerMeta">Analisando latência...</span>
+              </span>
+              <span class="server-auto-tag">AUTO</span>
+            </button>
+
+            <ul
+              class="server-list"
+              id="serverList"
+              role="listbox"
+              aria-label="Servidores de medição disponíveis"
+            ></ul>
+          </div>
+
+          <!-- POPOVER 2: IDENTIDADE DA CONEXÃO & IP PÚBLICO -->
+          <div
+            class="route-popover ip-popover hidden"
+            id="ipIdentityPopover"
+            role="dialog"
+            aria-label="Identidade da conexão e IP público"
+          >
+            <div class="route-popover-header">
+              <div class="route-popover-title-wrap">
+                <h2 class="route-popover-title">Identidade da Conexão</h2>
+                <p class="route-popover-subtitle">Identificação da sessão e privacidade de IP</p>
+              </div>
+              <div class="route-popover-header-actions">
+                <button
+                  type="button"
+                  class="route-scan-btn"
+                  id="ipRefreshBtn"
+                  title="Atualizar IP e provedor"
+                >
+                  <svg
+                    class="ui-icon ui-icon-sm ip-refresh-icon"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                    <path d="M21 3v5h-5" />
+                    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                    <path d="M8 16H3v5" />
+                  </svg>
+                  <span class="btn-label">Atualizar</span>
+                </button>
+                <button
+                  type="button"
+                  class="route-close-btn"
+                  id="closeIpPopoverBtn"
+                  aria-label="Fechar painel de IP"
+                >
+                  <svg
+                    class="ui-icon ui-icon-sm"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="ip-hero-box">
+              <div class="ip-hero-main">
+                <span class="ip-hero-label">SEU IP PÚBLICO</span>
+                <span class="ip-hero-address mono" id="ipAddressValue">Detectando...</span>
+              </div>
+              <button type="button" class="btn-secondary ip-copy-btn" id="ipCopyBtn">
+                Copiar
+              </button>
+            </div>
+
+            <div class="ip-meta-grid">
+              <div class="ip-meta-item">
+                <span class="ip-meta-key">Operadora / ASN</span>
+                <span class="ip-meta-val" id="ipIspValue">—</span>
+              </div>
+              <div class="ip-meta-item">
+                <span class="ip-meta-key">Localidade / Borda</span>
+                <span class="ip-meta-val" id="ipLocationValue">—</span>
+              </div>
+            </div>
+
+            <div class="ip-privacy-section">
+              <span class="ip-privacy-label">Exibir IP ao compartilhar resultado</span>
+              <div class="ip-privacy-segmented" id="ipShareModeGroup" role="group" aria-label="Privacidade do IP no compartilhamento">
+                <button type="button" class="ip-privacy-btn" data-ip-share-mode="full" aria-pressed="false">
+                  Completo
+                </button>
+                <button type="button" class="ip-privacy-btn active" data-ip-share-mode="masked" aria-pressed="true">
+                  Parcial
+                </button>
+                <button type="button" class="ip-privacy-btn" data-ip-share-mode="hidden" aria-pressed="false">
+                  Oculto
+                </button>
+              </div>
+              <p class="ip-privacy-note">
+                Define como o IP detectado nesta sessão aparece no card, resumo e laudo (identificação informativa, sem assinatura de servidor).
+              </p>
+            </div>
+          </div>
         </div>
 
         <section
@@ -245,7 +508,7 @@
               <span class="simple-speed-unit" id="simpleSpeedUnit">Mbps</span>
             </div>
 
-            <div class="simple-speed-stage" id="simpleSpeedStage" data-gauge-tone="idle" style="--pct: 0">
+            <div class="simple-speed-stage" id="simpleSpeedStage" data-gauge-tone="idle">
               <svg
                 class="simple-gauge-svg"
                 id="simpleGaugeSvg"
@@ -326,8 +589,47 @@
               </div>
             </div>
 
+            <div class="simple-primary-action" id="simplePrimaryAction">
+              <button type="button" id="startBtnSimple" class="btn-primary btn-hero">
+                <svg
+                  class="ui-icon"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span class="btn-label">Iniciar Teste</span>
+              </button>
+              <button type="button" id="cancelBtnSimple" class="btn-danger-outline simple-cancel-btn hidden">
+                <svg
+                  class="ui-icon"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                </svg>
+                <span class="btn-label">Cancelar</span>
+              </button>
+            </div>
+
             <p class="simple-live-hint" id="simpleLiveHint">
-              Toque no botão abaixo para medir download, upload, ping e estabilidade real.
+              Toque no botão acima para medir download, upload, ping e estabilidade real.
             </p>
             <p class="simple-plan-ref hidden" id="simplePlanRef" aria-live="polite"></p>
 
@@ -369,7 +671,7 @@
                 <span class="simple-stat-sub">ms em repouso</span>
               </div>
 
-              <div class="simple-stat is-empty">
+              <div class="simple-stat is-empty" id="simpleStabilityCard">
                 <span
                   class="simple-stat-label"
                   tabindex="0"
@@ -379,28 +681,12 @@
                 </span>
                 <span class="simple-stat-value" id="simpleStabilityVal">—</span>
                 <span class="simple-stat-sub" id="simpleStabilitySub">Sob uso intenso</span>
+                <span class="simple-stability-hint hidden" id="simpleStabilityHint">Toque para entender</span>
+                <div class="simple-stability-detail hidden" id="simpleStabilityDetail"></div>
               </div>
             </div>
 
-            <div class="simple-cta-row">
-              <button type="button" id="startBtnSimple" class="btn-primary btn-hero">
-                <svg
-                  class="ui-icon"
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <polygon points="6 3 20 12 6 21 6 3" />
-                </svg>
-                <span class="btn-label">Iniciar Teste</span>
-              </button>
+            <div class="simple-secondary-actions" id="simpleSecondaryActions">
               <button type="button" id="shareResultBtn" class="btn-secondary hidden">
                 <svg
                   class="ui-icon"
@@ -498,8 +784,8 @@
           <details class="disclosure-panel" id="recentHistoryDisclosure">
             <summary class="disclosure-summary">
               <span class="disclosure-summary-main">
-                <span class="disclosure-title">Histórico recente</span>
-                <span class="disclosure-subtitle">Últimos 10 testes salvos localmente neste navegador</span>
+                <span class="disclosure-title">Histórico da sessão</span>
+                <span class="disclosure-subtitle">Até 10 testes mantidos apenas em memória durante esta sessão</span>
               </span>
               <span class="disclosure-badge mono" id="recentHistoryCountBadge">0 testes</span>
             </summary>
@@ -523,7 +809,7 @@
                   </div>
                 </div>
                 <p class="empty-state-text" id="recentHistoryEmpty">
-                  Nenhum teste salvo ainda. Conclua uma medição para comparar resultados.
+                  Nenhum teste nesta sessão ainda. Resultados não são gravados após fechar ou recarregar.
                 </p>
                 <ul class="recent-history-list" id="recentHistoryList"></ul>
               </section>
@@ -858,9 +1144,9 @@
             <article class="card glass history-card">
               <div class="diag-top-row">
                 <div>
-                  <h2>Histórico Local de Medições</h2>
+                  <h2>Histórico da Sessão Atual</h2>
                   <p class="card-hint">
-                    Selecione até 2 testes na tabela para comparar evolução lado a lado
+                    Mantido apenas em memória durante a sessão (até 2 testes podem ser comparados)
                   </p>
                 </div>
                 <div class="diag-actions">

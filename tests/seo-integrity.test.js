@@ -469,7 +469,7 @@ test('Service Worker: bypass de robots/sitemap/404/?embed=*, sem cache de 404/50
   }));
   const okHome = await env.dispatchFetch(homeReq);
   assert.equal(okHome.body, 'home-html');
-  assert.equal(env.cacheStores.get('testai-static-v4')?.has(homeReq.url), true);
+  assert.equal(env.cacheStores.get('testai-static-v5')?.has(homeReq.url), true);
 
   // Respostas 404/500 em asset ou entrada não devem ser gravadas no cache
   const asset404Req = { url: `${origin}/assets/inexistente.js`, method: 'GET' };
@@ -484,7 +484,7 @@ test('Service Worker: bypass de robots/sitemap/404/?embed=*, sem cache de 404/50
   }));
   const res404 = await env.dispatchFetch(asset404Req);
   assert.equal(res404.status, 404);
-  assert.equal(env.cacheStores.get('testai-static-v4')?.has(asset404Req.url), false);
+  assert.equal(env.cacheStores.get('testai-static-v5')?.has(asset404Req.url), false);
 });
 
 test('Proteção server-side e complementar de ?embed=1, ausência de soft-404 e proteção de /metrics', () => {

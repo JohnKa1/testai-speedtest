@@ -4,6 +4,11 @@
  */
 
 import { DEFAULT_RUNTIME_CONFIG, resolveRuntimeRoute } from './runtime-config.js';
+import {
+  computeResultVerificationCode,
+  DEFAULT_IP_SHARE_MODE,
+  formatClientIpForDisplay
+} from './client-network.service.js';
 import { evaluateSimpleStability } from '../diagnostics/capability-advisor.js';
 import {
   evaluateLoadedLatencySpikes,
@@ -57,9 +62,11 @@ function extractShareCardData(result, runtimeConfig = DEFAULT_RUNTIME_CONFIG) {
       ? cfg.ispName.trim()
       : DEFAULT_RUNTIME_CONFIG.ispName;
   const serverLabel =
-    typeof cfg.serverLabel === 'string' && cfg.serverLabel.trim().length > 0
-      ? cfg.serverLabel.trim()
-      : DEFAULT_RUNTIME_CONFIG.serverLabel;
+    typeof result?.server?.label === 'string' && result.server.label.trim().length > 0
+      ? result.server.label.trim()
+      : typeof cfg.serverLabel === 'string' && cfg.serverLabel.trim().length > 0
+        ? cfg.serverLabel.trim()
+        : DEFAULT_RUNTIME_CONFIG.serverLabel;
 
   const measurementMode =
     (result?.measurementMode || cfg.measurementMode) === 'commercial'
@@ -174,6 +181,24 @@ function extractShareCardData(result, runtimeConfig = DEFAULT_RUNTIME_CONFIG) {
   const d = resolveResultDate(result);
   const dateTimeLabel = `${padTwo(d.getDate())}/${padTwo(d.getMonth() + 1)}/${d.getFullYear()} ${padTwo(d.getHours())}:${padTwo(d.getMinutes())}`;
 
+  const rawClientIp =
+    typeof result?.network?.ip === 'string' && result.network.ip.trim().length > 0
+      ? result.network.ip.trim()
+      : typeof cfg?.clientNetwork?.ip === 'string' && cfg.clientNetwork.ip.trim().length > 0
+        ? cfg.clientNetwork.ip.trim()
+        : null;
+  const ipShareMode = result?.network?.ipShareMode || cfg?.ipShareMode || DEFAULT_IP_SHARE_MODE;
+  const displayIp = formatClientIpForDisplay(rawClientIp, ipShareMode);
+  const clientIsp =
+    typeof result?.network?.isp === 'string' && result.network.isp.trim().length > 0
+      ? result.network.isp.trim()
+      : typeof cfg?.clientNetwork?.isp === 'string' && cfg.clientNetwork.isp.trim().length > 0
+        ? cfg.clientNetwork.isp.trim()
+        : '';
+  const sessionCode = displayIp
+    ? computeResultVerificationCode(result, displayIp, ipShareMode)
+    : '';
+
   return {
     ispName,
     serverLabel,
@@ -195,7 +220,10 @@ function extractShareCardData(result, runtimeConfig = DEFAULT_RUNTIME_CONFIG) {
     stabilitySub: stability.sub,
     stabilityTone: stability.tone,
     loadAnomalyNote,
-    dateTimeLabel
+    dateTimeLabel,
+    displayIp,
+    clientIsp,
+    sessionCode
   };
 }
 
@@ -229,6 +257,10 @@ export function buildShareSummaryText(result, runtimeConfig = DEFAULT_RUNTIME_CO
   ];
   if (data.loadAnomalyNote) {
     lines.push(`Alerta sob carga: ${data.loadAnomalyNote}`);
+  }
+  if (data.displayIp) {
+    const ispSuffix = data.clientIsp ? ` (${data.clientIsp})` : '';
+    lines.push(`IP da sessão: ${data.displayIp}${ispSuffix} | Sessão: #${data.sessionCode}`);
   }
   return lines.join('\n');
 }
@@ -406,8 +438,8 @@ export async function renderShareCardBlob(
   ctx.fillText(data.isCommercial ? 'MODO COMERCIAL · P90' : 'MODO SUSTENTADO · P50', width - pad, 184);
 
   // Cartões principais: Download e Upload
-  const heroY = 232;
-  const heroH = 326;
+  const heroY = 216;
+  const heroH = 304;
   const heroW = 460;
   const heroGap = 32;
 
@@ -438,11 +470,11 @@ export async function renderShareCardBlob(
   });
 
   // Grid de qualidade 2x2
-  const gridY = 594;
+  const gridY = 542;
   const cardW = 462;
-  const cardH = 152;
+  const cardH = 144;
   const colGap = 28;
-  const rowGap = 24;
+  const rowGap = 20;
 
   drawQualityCard(ctx, {
     x: pad,
@@ -481,6 +513,45 @@ export async function renderShareCardBlob(
     subText: data.loadAnomalyNote || data.stabilitySub,
     valueColor: resolveToneColor(data.stabilityTone)
   });
+
+  // Identificação informativa da sessão (IP conforme preferência de privacidade + código de sessão)
+  const authY = 872;
+  const authH = 64;
+  const authW = width - pad * 2;
+  drawRoundedRect(ctx, pad, authY, authW, authH, 14);
+  ctx.fillStyle = 'rgba(16, 19, 27, 0.92)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = data.displayIp
+    ? 'rgba(0, 229, 255, 0.30)'
+    : 'rgba(255, 255, 255, 0.10)';
+  ctx.stroke();
+
+  drawRoundedRect(ctx, pad + 22, authY + 26, 12, 12, 6);
+  ctx.fillStyle = data.displayIp ? '#10B981' : '#A1A1AA';
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  if (data.displayIp) {
+    ctx.fillStyle = '#FAFAFA';
+    ctx.font = '600 20px "JetBrains Mono", monospace';
+    const ispTag = data.clientIsp ? ` · ${data.clientIsp.slice(0, 22)}` : '';
+    ctx.fillText(`IP DA SESSÃO · ${data.displayIp}${ispTag}`, pad + 46, authY + 39);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#00E5FF';
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    ctx.fillText(`#${data.sessionCode}`, width - pad - 22, authY + 39);
+  } else {
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '500 19px Inter, system-ui, sans-serif';
+    ctx.fillText('Medição executada localmente no dispositivo do usuário', pad + 46, authY + 39);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillText(String(result?.id || 'TestAi').slice(0, 18), width - pad - 22, authY + 39);
+  }
 
   // Rodapé discreto
   const footerLineY = 958;

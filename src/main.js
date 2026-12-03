@@ -11,9 +11,31 @@ import {
   getRuntimeConfig,
   getRuntimeState,
   loadRuntimeConfig,
+  resolveRuntimeRoute,
   RUNTIME_ROUTES,
   setRuntimeConfig
 } from './services/runtime-config.js';
+import {
+  DEFAULT_IP_SHARE_MODE,
+  fetchClientNetworkInfo,
+  IP_SHARE_MODES,
+  loadIpShareMode,
+  saveIpShareMode,
+  shouldAutoFetchClientNetwork
+} from './services/client-network.service.js';
+import {
+  buildEffectiveRuntimeConfig,
+  buildServerCatalog,
+  discoverNearestServers,
+  loadCustomServers,
+  loadSavedServerSelection,
+  MAX_CUSTOM_SERVERS,
+  probeCustomServer,
+  sanitizeAndValidateCustomServer,
+  saveCustomServers,
+  saveServerSelection
+} from './services/server-registry.service.js';
+import { createRouteServerController, updateIpBadgeUI } from './ui/route-server-view.js';
 import { applyEmbedMode, copyTextToClipboard } from './utils/embed-mode.js';
 import {
   buildHistoryEntry,
@@ -50,8 +72,14 @@ import {
   exportHistoryCsv,
   exportHistoryJson,
   loadHistory,
+  purgeDisallowedPersistedHistory,
   toHistoryRecord
 } from './storage/history.storage.js';
+import {
+  loadContractedPlanMbps,
+  parseContractedMbpsValue,
+  saveContractedPlanMbps
+} from './storage/preferences.storage.js';
 import {
   computeMeanMbps,
   computePeakMbps,
@@ -91,7 +119,11 @@ import {
   updateSimpleGauge,
   updateSimpleGaugePlanMarker
 } from './ui/telemetry-view.js';
-import { renderSimpleVerdict } from './ui/simple-view.js';
+import {
+  renderSimpleVerdict,
+  setupSimpleStabilityCardInteraction,
+  updateSimpleStabilityCardUI
+} from './ui/simple-view.js';
 import {
   renderDiagnosticsAndGaming,
   renderTechnicalPanel,
@@ -105,6 +137,25 @@ const state = {
   runtimeReady: false,
   /** @type {'on-net' | 'off-net-fallback'} */
   activeRoute: RUNTIME_ROUTES.OFF_NET_FALLBACK,
+  /** @type {any} */
+  baseRuntimeConfig: DEFAULT_RUNTIME_CONFIG,
+  /** @type {import('./types.js').MeasurementServerInfo[]} */
+  servers: [],
+  /** @type {import('./types.js').MeasurementServerInfo[]} */
+  customServers: [],
+  /** @type {'auto' | 'manual'} */
+  selectionMode: 'auto',
+  /** @type {string | null} */
+  selectedServerId: null,
+  /** @type {import('./types.js').ClientNetworkInfo | null} */
+  clientNetwork: null,
+  /** @type {'full' | 'masked' | 'hidden'} */
+  ipShareMode: DEFAULT_IP_SHARE_MODE,
+  isLoadingClientNetwork: false,
+  isScanningServers: false,
+  isScanningExternal: false,
+  /** @type {ReturnType<typeof createRouteServerController> | null} */
+  routeServerController: null,
   uiMode: 'simple',
   activeTab: 'diagnostic',
   lastResult: null,
@@ -128,35 +179,15 @@ const state = {
   deviceLookupSeq: 0
 };
 
-const CONTRACTED_PLAN_STORAGE_KEY = 'testai_contracted_mbps';
-
-function parseContractedMbpsValue(raw) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const num = Number(raw);
-  if (!Number.isFinite(num) || num <= 0 || num > 100000) return null;
-  return num;
+function isLocalDevOrigin() {
+  return (
+    typeof window !== 'undefined' &&
+    /^(localhost|127\.0\.0\.1)$/i.test(window.location?.hostname || '')
+  );
 }
 
-function readPersistedContractedMbps() {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    return parseContractedMbpsValue(localStorage.getItem(CONTRACTED_PLAN_STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function persistContractedMbps(value) {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    if (isNonNegativeNumber(value) && value > 0) {
-      localStorage.setItem(CONTRACTED_PLAN_STORAGE_KEY, String(value));
-    } else {
-      localStorage.removeItem(CONTRACTED_PLAN_STORAGE_KEY);
-    }
-  } catch {
-    // Armazenamento pode estar indisponível em modo privado/embed
-  }
+function purgeDisallowedPersistedData() {
+  purgeDisallowedPersistedHistory();
 }
 
 function updateSimplePlanReferenceUI(measuredMbps, contractedMbps) {
@@ -175,6 +206,9 @@ function updateSimplePlanReferenceUI(measuredMbps, contractedMbps) {
 function syncContractedPlanValue(rawValue, sourceId = '') {
   const parsed = parseContractedMbpsValue(rawValue);
   state.contractedMbps = parsed;
+  if (sourceId !== 'init') {
+    saveContractedPlanMbps(parsed);
+  }
   const formattedVal = parsed !== null ? String(parsed) : '';
 
   const simpleInput = /** @type {HTMLInputElement | null} */ (
@@ -189,10 +223,6 @@ function syncContractedPlanValue(rawValue, sourceId = '') {
   }
   if (advInput && sourceId !== 'contractedInput') {
     advInput.value = formattedVal;
-  }
-
-  if (sourceId !== 'init') {
-    persistContractedMbps(parsed);
   }
 
   syncContextIndicator();
@@ -360,14 +390,23 @@ function setShareButtonVisible(visible) {
 /**
  * @param {any} config
  * @param {'on-net' | 'off-net-fallback'} [activeRoute]
+ * @param {import('./types.js').MeasurementServerInfo | null} [selectedServer]
  */
-function applyRuntimeBranding(config, activeRoute = RUNTIME_ROUTES.OFF_NET_FALLBACK) {
+function applyRuntimeBranding(
+  config,
+  activeRoute = RUNTIME_ROUTES.OFF_NET_FALLBACK,
+  selectedServer = null
+) {
   if (!config || typeof document === 'undefined' || !document) return;
 
   if (document.body?.dataset) {
     document.body.dataset.runtimeRoute = activeRoute;
   }
-  updateRouteOriginBadge(config, activeRoute);
+  updateRouteOriginBadge(config, activeRoute, {
+    selectedServer,
+    selectionMode: state.selectionMode,
+    colo: state.clientNetwork?.colo || null
+  });
 
   if (config.ispName && config.ispName !== DEFAULT_RUNTIME_CONFIG.ispName) {
     const ispEl = document.getElementById('ispNamePill');
@@ -388,6 +427,172 @@ function applyRuntimeBranding(config, activeRoute = RUNTIME_ROUTES.OFF_NET_FALLB
       serverEl.classList.remove('adv-only');
     } else {
       serverEl.textContent = config.serverLabel || DEFAULT_RUNTIME_CONFIG.serverLabel;
+    }
+  }
+}
+
+function getSelectedServer() {
+  if (!Array.isArray(state.servers) || state.servers.length === 0) return null;
+  return state.servers.find((s) => s.id === state.selectedServerId) || state.servers[0] || null;
+}
+
+function getEffectiveRuntimeConfig() {
+  const base = state.baseRuntimeConfig || getRuntimeConfig() || DEFAULT_RUNTIME_CONFIG;
+  return buildEffectiveRuntimeConfig(base, getSelectedServer(), state.clientNetwork, state.ipShareMode, {
+    allowInsecureLocal: isLocalDevOrigin()
+  });
+}
+
+function buildResultAndConfigForExport(result) {
+  const effectiveCfg = getEffectiveRuntimeConfig();
+  const exportConfig = {
+    ...effectiveCfg,
+    ipShareMode: state.ipShareMode,
+    clientNetwork: state.ipShareMode === IP_SHARE_MODES.HIDDEN ? null : effectiveCfg.clientNetwork
+  };
+  const exportResult = result?.network
+    ? {
+        ...result,
+        network: {
+          ...result.network,
+          ip: state.ipShareMode === IP_SHARE_MODES.HIDDEN ? null : result.network.ip,
+          ipShareMode: state.ipShareMode
+        }
+      }
+    : result;
+  return { exportResult, exportConfig };
+}
+
+function syncRouteAndServerUI() {
+  const selected = getSelectedServer();
+  const effective = getEffectiveRuntimeConfig();
+  const activeRoute = selected
+    ? resolveRuntimeRoute(effective, { usedFallback: selected.routeType !== 'on-net' })
+    : getRuntimeState().activeRoute;
+
+  state.activeRoute = activeRoute;
+  speedTestService.setRuntimeConfig(effective);
+  applyRuntimeBranding(effective, activeRoute, selected);
+  state.routeServerController?.syncUI();
+}
+
+let discoverySeq = 0;
+let ipLookupSeq = 0;
+
+function mergeProbedIntoCatalog(catalog, probedList) {
+  const byId = new Map(probedList.map((s) => [s.id, s]));
+  return catalog.map((item) => byId.get(item.id) || item);
+}
+
+async function refreshClientNetworkAndServers({ includeExternal = false } = {}) {
+  const seq = ++discoverySeq;
+  const baseCfg = state.baseRuntimeConfig || getRuntimeConfig() || DEFAULT_RUNTIME_CONFIG;
+  const isOnNetBase = resolveRuntimeRoute(baseCfg) === RUNTIME_ROUTES.ON_NET;
+  const allowAutoIpLookup = shouldAutoFetchClientNetwork(state.ipShareMode);
+  const ipSeq = ++ipLookupSeq;
+
+  state.isScanningServers = true;
+  state.isScanningExternal = Boolean(includeExternal || !isOnNetBase);
+  state.isLoadingClientNetwork = allowAutoIpLookup && !state.clientNetwork;
+  if (!allowAutoIpLookup) {
+    state.clientNetwork = null;
+  }
+  updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+    isLoading: state.isLoadingClientNetwork
+  });
+  state.routeServerController?.syncUI();
+
+  try {
+    const netInfo = allowAutoIpLookup ? await fetchClientNetworkInfo(baseCfg) : null;
+    if (ipSeq === ipLookupSeq) {
+      state.isLoadingClientNetwork = false;
+    }
+    const ipLookupInvalidated =
+      !allowAutoIpLookup ||
+      ipSeq !== ipLookupSeq ||
+      state.ipShareMode === IP_SHARE_MODES.HIDDEN;
+    if (!ipLookupInvalidated) {
+      state.clientNetwork = netInfo;
+    } else if (state.ipShareMode === IP_SHARE_MODES.HIDDEN) {
+      state.clientNetwork = null;
+    }
+
+    if (seq !== discoverySeq) {
+      if (ipSeq === ipLookupSeq) {
+        updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+          isLoading: state.isLoadingClientNetwork
+        });
+      }
+      return;
+    }
+
+    updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+      isLoading: state.isLoadingClientNetwork
+    });
+
+    const initialCatalog = buildServerCatalog(baseCfg, {
+      clientNetwork: state.ipShareMode === IP_SHARE_MODES.HIDDEN ? null : state.clientNetwork,
+      customServers: state.customServers,
+      allowInsecureLocal: isLocalDevOrigin()
+    });
+    state.servers = initialCatalog;
+    if (!state.selectedServerId && initialCatalog.length > 0) {
+      state.selectedServerId = initialCatalog[0].id;
+    }
+    syncRouteAndServerUI();
+
+    const probeTargets =
+      isOnNetBase && !includeExternal
+        ? initialCatalog.filter((s) => s.routeType === 'on-net')
+        : initialCatalog;
+
+    const { servers: probedServers, bestServer } = await discoverNearestServers(probeTargets, {
+      allowInsecureLocal: isLocalDevOrigin(),
+      onServerProbed(partialList) {
+        if (seq !== discoverySeq) return;
+        state.servers = mergeProbedIntoCatalog(initialCatalog, partialList);
+        if (state.selectionMode === 'auto') {
+          const currentBest =
+            state.servers.find((s) => s.routeType === 'on-net' && s.reachable === true) ||
+            state.servers.find((s) => s.reachable === true);
+          if (currentBest) {
+            state.selectedServerId = currentBest.id;
+            syncRouteAndServerUI();
+            return;
+          }
+        }
+        state.routeServerController?.syncUI();
+      }
+    });
+
+    if (seq !== discoverySeq) return;
+    const mergedCatalog =
+      isOnNetBase && !includeExternal
+        ? mergeProbedIntoCatalog(initialCatalog, probedServers)
+        : probedServers;
+    state.servers = mergedCatalog;
+
+    if (state.selectionMode === 'manual' && state.selectedServerId) {
+      const manualMatch = mergedCatalog.find((s) => s.id === state.selectedServerId);
+      if (!manualMatch || manualMatch.reachable === false) {
+        state.selectionMode = 'auto';
+        state.selectedServerId = bestServer?.id || mergedCatalog[0]?.id || null;
+        saveServerSelection('auto', null);
+      }
+    } else {
+      state.selectionMode = 'auto';
+      state.selectedServerId = bestServer?.id || mergedCatalog[0]?.id || null;
+    }
+  } catch {
+    // Falha silenciosa mantém fallback padrão
+  } finally {
+    if (ipSeq === ipLookupSeq) {
+      state.isLoadingClientNetwork = false;
+    }
+    if (seq === discoverySeq) {
+      state.isScanningServers = false;
+      state.isScanningExternal = false;
+      syncRouteAndServerUI();
     }
   }
 }
@@ -536,6 +741,7 @@ const speedTestService = new SpeedTestService({
     state.backgroundedDuringRun = false;
     resetTelemetryUI(profile.label);
     resetDiagnosticsAndTechnicalUI();
+    updateSimpleStabilityCardUI(null, null);
     setRunningControls(true, { hasCompleted: state.hasCompletedTest });
     setShareButtonVisible(false);
     resetUsageVerdictsUI();
@@ -568,6 +774,7 @@ const speedTestService = new SpeedTestService({
     setRunningControls(false, { hasCompleted: state.hasCompletedTest });
     setShareButtonVisible(false);
     resetUsageVerdictsUI();
+    updateSimpleStabilityCardUI(null, null);
     setAllTelemetryEmpty(false);
     updateSimpleGauge(0, 'idle', resolveGaugeScaleMax(state.contractedMbps));
     state.activePhase = 'cancelled';
@@ -593,6 +800,7 @@ const speedTestService = new SpeedTestService({
     }
     setRunningControls(false, { hasCompleted: state.hasCompletedTest });
     state.activePhase = 'error';
+    updateSimpleStabilityCardUI(null, null);
     setText('phaseLabel', PHASE_LABELS.error);
     setText('simplePhaseLabel', PHASE_LABELS.error);
     updateProgressBar(0, 'Execução interrompida por falha.');
@@ -804,6 +1012,7 @@ function handleCompletedResult(result, isPartial = false) {
   setText('simpleStabilityVal', stability.label);
   setText('simpleStabilitySub', stability.sub);
   setSimpleStatTone('simpleStabilityVal', stability.tone);
+  updateSimpleStabilityCardUI(result, stability);
 
   const activePlanMbps = state.contractedMbps ?? result.context?.contractedMbps ?? null;
   updateSimpleGauge(
@@ -898,23 +1107,24 @@ function handleCompletedResult(result, isPartial = false) {
 
   if (result.routeType === 'on-net' || result.routeType === 'off-net-fallback') {
     state.activeRoute = result.routeType;
-    applyRuntimeBranding(getRuntimeConfig(), result.routeType);
+    applyRuntimeBranding(getEffectiveRuntimeConfig(), result.routeType, getSelectedServer());
   }
 
   renderDiagnosticsAndGaming(diagnosis, gaming, state);
-  renderTechnicalPanel(result);
+  renderTechnicalPanel(result, getEffectiveRuntimeConfig());
 
   if (state.selectedDevice && devicePanelModule) {
     devicePanelModule.renderDeviceComparisonPanel(state.selectedDevice, state.lastResult);
   }
 
+  const effectiveCfg = getEffectiveRuntimeConfig();
   const previousEntry = state.history[0] || state.recentHistory[0] || null;
-  const record = toHistoryRecord(result, diagnosis, gaming, getRuntimeConfig());
+  const record = toHistoryRecord(result, diagnosis, gaming, effectiveCfg);
   state.history = appendHistoryRecord(record);
   state.recentHistory = state.history.slice(0, MAX_HISTORY_ENTRIES);
   refreshHistoryView();
 
-  const currentEntry = state.recentHistory[0] || buildHistoryEntry(result, getRuntimeConfig());
+  const currentEntry = state.recentHistory[0] || buildHistoryEntry(result, effectiveCfg);
   const comparisonDelta = computeComparisonDelta(currentEntry, previousEntry);
   const usageVerdicts = evaluateUsageProfiles(result);
   renderUsageVerdictsAndComparison(usageVerdicts, comparisonDelta);
@@ -925,12 +1135,8 @@ function handleCompletedResult(result, isPartial = false) {
   setShareButtonVisible(true);
 }
 
-function triggerStartOrCancel() {
-  if (speedTestService.isRunning()) {
-    speedTestService.cancel();
-    return;
-  }
-  if (!state.runtimeReady) {
+function startMeasurementRun() {
+  if (speedTestService.isRunning() || !state.runtimeReady) {
     return;
   }
 
@@ -958,11 +1164,55 @@ function triggerStartOrCancel() {
     parseContractedMbpsValue(simpleContractedEl?.value);
   const notes = notesEl?.value || '';
 
+  const rawSelected = getSelectedServer();
+  const allowLocal = isLocalDevOrigin();
+  const selectedServer =
+    rawSelected?.isCustom && !sanitizeAndValidateCustomServer(rawSelected, { allowInsecureLocal: allowLocal })
+      ? state.servers.find((s) => !s.isCustom) || null
+      : rawSelected;
+
+  if (rawSelected?.isCustom && !selectedServer) {
+    state.selectionMode = 'auto';
+    saveServerSelection('auto', null);
+  }
+
+  const effectiveCfg = buildEffectiveRuntimeConfig(
+    state.baseRuntimeConfig || getRuntimeConfig() || DEFAULT_RUNTIME_CONFIG,
+    selectedServer,
+    state.clientNetwork,
+    state.ipShareMode,
+    { allowInsecureLocal: allowLocal }
+  );
+  speedTestService.setRuntimeConfig(effectiveCfg);
+
   speedTestService.start(profileId, {
     linkType,
     contractedMbps,
-    notes
+    notes,
+    server: selectedServer
+      ? {
+          id: selectedServer.id,
+          label: effectiveCfg.serverLabel,
+          protocol: selectedServer.protocol,
+          pingMs: selectedServer.pingMs ?? null,
+          colo: selectedServer.colo ?? null
+        }
+      : null
   });
+}
+
+function triggerStartOrCancel() {
+  if (speedTestService.isRunning()) {
+    speedTestService.cancel();
+    return;
+  }
+  startMeasurementRun();
+}
+
+function cancelActiveMeasurement() {
+  if (speedTestService.isRunning()) {
+    speedTestService.cancel();
+  }
 }
 
 function setupTabs() {
@@ -1000,7 +1250,10 @@ function initApp() {
   state.initialized = true;
 
   // Registra controles críticos primeiro para nenhum erro de painel impedir o clique
-  window.addEventListener('online', updateOnlineIndicator);
+  window.addEventListener('online', () => {
+    updateOnlineIndicator();
+    refreshClientNetworkAndServers().catch(() => {});
+  });
   window.addEventListener('offline', updateOnlineIndicator);
 
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -1081,7 +1334,8 @@ function initApp() {
     syncDiagnosticDetailsVisibility(state.diagDetailsExpanded);
   });
 
-  document.getElementById('startBtnSimple')?.addEventListener('click', triggerStartOrCancel);
+  document.getElementById('startBtnSimple')?.addEventListener('click', startMeasurementRun);
+  document.getElementById('cancelBtnSimple')?.addEventListener('click', cancelActiveMeasurement);
   document.getElementById('startBtnAdv')?.addEventListener('click', triggerStartOrCancel);
 
   const shareBtn = /** @type {HTMLButtonElement | null} */ (
@@ -1096,7 +1350,8 @@ function initApp() {
     let status = 'error';
     try {
       const { shareTestResult } = await loadShareCardModule();
-      const outcome = await shareTestResult(state.lastResult, getRuntimeConfig());
+      const { exportResult, exportConfig } = buildResultAndConfigForExport(state.lastResult);
+      const outcome = await shareTestResult(exportResult, exportConfig);
       status = outcome.status;
       if (status === 'shared') {
         setButtonIconAndLabel(shareBtn, 'check', 'Compartilhado!');
@@ -1133,7 +1388,8 @@ function initApp() {
     let copied = false;
     try {
       const { buildShareSummaryText } = await loadShareCardModule();
-      const summaryText = buildShareSummaryText(state.lastResult, getRuntimeConfig());
+      const { exportResult, exportConfig } = buildResultAndConfigForExport(state.lastResult);
+      const summaryText = buildShareSummaryText(exportResult, exportConfig);
       copied = await copyTextToClipboard(summaryText);
     } catch {
       copied = false;
@@ -1181,12 +1437,13 @@ function initApp() {
       document.getElementById('techNotesInput')
     );
     const notes = notesEl?.value || '';
+    const { exportResult, exportConfig } = buildResultAndConfigForExport(state.lastResult);
     const txt = buildTechnicalReportTxt(
-      state.lastResult,
+      exportResult,
       state.lastDiagnosis,
       state.lastGaming,
       notes,
-      getRuntimeConfig()
+      exportConfig
     );
     try {
       await navigator.clipboard.writeText(txt);
@@ -1202,12 +1459,13 @@ function initApp() {
       document.getElementById('techNotesInput')
     );
     const notes = notesEl?.value || '';
+    const { exportResult, exportConfig } = buildResultAndConfigForExport(state.lastResult);
     const txt = buildTechnicalReportTxt(
-      state.lastResult,
+      exportResult,
       state.lastDiagnosis,
       state.lastGaming,
       notes,
-      getRuntimeConfig()
+      exportConfig
     );
     downloadFile(`testai-laudo-${state.lastResult.id}.txt`, txt, 'text/plain;charset=utf-8');
   });
@@ -1268,8 +1526,10 @@ function initApp() {
   setUiMode('simple');
   setupTabs();
   setupScrollReveal();
+  setupSimpleStabilityCardInteraction();
   updateOnlineIndicator();
-  syncContractedPlanValue(readPersistedContractedMbps(), 'init');
+  purgeDisallowedPersistedData();
+  syncContractedPlanValue(loadContractedPlanMbps(), 'init');
   if (deviceLookupDisclosure?.open) {
     ensureDevicePanelLoaded().catch(() => {});
   }
@@ -1299,7 +1559,146 @@ function initApp() {
     },
   });
   registerServiceWorker();
-  const lookingGlassPanel = setupLookingGlassPanel({ getConfig: getRuntimeConfig });
+  const lookingGlassPanel = setupLookingGlassPanel({
+    getConfig: () => state.baseRuntimeConfig || getRuntimeConfig()
+  });
+
+  state.ipShareMode = loadIpShareMode();
+  state.isLoadingClientNetwork = shouldAutoFetchClientNetwork(state.ipShareMode);
+  if (!state.isLoadingClientNetwork) {
+    state.clientNetwork = null;
+  }
+  state.customServers = loadCustomServers(undefined, {
+    allowInsecureLocal: isLocalDevOrigin()
+  });
+  const savedSelection = loadSavedServerSelection();
+  state.selectionMode = savedSelection.mode;
+  state.selectedServerId = savedSelection.serverId;
+
+  state.routeServerController = createRouteServerController({
+    getState: () => ({
+      servers: state.servers,
+      selectedServerId: state.selectedServerId,
+      selectionMode: state.selectionMode,
+      clientNetwork: state.clientNetwork,
+      ipShareMode: state.ipShareMode,
+      isLoadingClientNetwork: state.isLoadingClientNetwork,
+      isScanningServers: state.isScanningServers,
+      isScanningExternal: state.isScanningExternal,
+      isOnNetBase:
+        resolveRuntimeRoute(state.baseRuntimeConfig || getRuntimeConfig()) ===
+        RUNTIME_ROUTES.ON_NET
+    }),
+    isRunning: () => speedTestService.isRunning(),
+    onSelectAuto() {
+      state.selectionMode = 'auto';
+      saveServerSelection('auto', null);
+      const best =
+        state.servers.find((s) => s.routeType === 'on-net' && s.reachable === true) ||
+        state.servers.find((s) => s.reachable === true) ||
+        state.servers[0];
+      state.selectedServerId = best?.id || null;
+      syncRouteAndServerUI();
+    },
+    onSelectServer(serverId) {
+      const target = state.servers.find((s) => s.id === serverId);
+      if (!target) return;
+      state.selectionMode = 'manual';
+      state.selectedServerId = target.id;
+      saveServerSelection('manual', target.id);
+      syncRouteAndServerUI();
+    },
+    async onRescanServers() {
+      await refreshClientNetworkAndServers({ includeExternal: true });
+    },
+    async onAddCustomServer(rawInput) {
+      const allowInsecureLocal = isLocalDevOrigin();
+      const outcome = await probeCustomServer(rawInput, { allowInsecureLocal });
+      if (!outcome.ok || !outcome.server) {
+        return outcome;
+      }
+      const nextCustom = [
+        outcome.server,
+        ...state.customServers.filter((s) => s.id !== outcome.server.id)
+      ].slice(0, MAX_CUSTOM_SERVERS);
+      state.customServers = nextCustom;
+      saveCustomServers(nextCustom, undefined, { allowInsecureLocal });
+
+      state.servers = [
+        ...state.servers.filter((s) => s.id !== outcome.server.id),
+        outcome.server
+      ];
+      state.selectionMode = 'manual';
+      state.selectedServerId = outcome.server.id;
+      saveServerSelection('manual', outcome.server.id);
+      syncRouteAndServerUI();
+      return outcome;
+    },
+    onRemoveCustomServer(serverId) {
+      state.customServers = state.customServers.filter((s) => s.id !== serverId);
+      saveCustomServers(state.customServers, undefined, {
+        allowInsecureLocal: isLocalDevOrigin()
+      });
+      state.servers = state.servers.filter((s) => s.id !== serverId);
+      if (state.selectedServerId === serverId) {
+        state.selectionMode = 'auto';
+        saveServerSelection('auto', null);
+        const best =
+          state.servers.find((s) => s.routeType === 'on-net' && s.reachable === true) ||
+          state.servers.find((s) => s.reachable === true) ||
+          state.servers[0];
+        state.selectedServerId = best?.id || null;
+      }
+      syncRouteAndServerUI();
+    },
+    async onRefreshIp() {
+      if (!shouldAutoFetchClientNetwork(state.ipShareMode)) {
+        ipLookupSeq += 1;
+        state.isLoadingClientNetwork = false;
+        state.clientNetwork = null;
+        updateIpBadgeUI(null, state.ipShareMode, { isLoading: false });
+        return;
+      }
+      const ipSeq = ++ipLookupSeq;
+      state.isLoadingClientNetwork = true;
+      updateIpBadgeUI(state.clientNetwork, state.ipShareMode, { isLoading: true });
+      try {
+        const net = await fetchClientNetworkInfo(state.baseRuntimeConfig);
+        if (ipSeq !== ipLookupSeq || state.ipShareMode === IP_SHARE_MODES.HIDDEN) {
+          if (state.ipShareMode === IP_SHARE_MODES.HIDDEN) {
+            state.clientNetwork = null;
+          }
+          return;
+        }
+        state.clientNetwork = net;
+      } finally {
+        if (ipSeq === ipLookupSeq) {
+          state.isLoadingClientNetwork = false;
+        }
+        updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+          isLoading: state.isLoadingClientNetwork
+        });
+      }
+    },
+    onChangeIpShareMode(mode) {
+      state.ipShareMode = saveIpShareMode(mode);
+      if (state.ipShareMode === IP_SHARE_MODES.HIDDEN) {
+        ipLookupSeq += 1;
+        state.isLoadingClientNetwork = false;
+        state.clientNetwork = null;
+      }
+      updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+        isLoading: state.isLoadingClientNetwork
+      });
+      if (state.lastResult) {
+        renderTechnicalPanel(state.lastResult, getEffectiveRuntimeConfig());
+      }
+    }
+  });
+
+  updateIpBadgeUI(state.clientNetwork, state.ipShareMode, {
+    isLoading: state.isLoadingClientNetwork
+  });
 
   state.runtimeReady = false;
   setBootLoadingControls(true);
@@ -1308,15 +1707,35 @@ function initApp() {
   loadRuntimeConfig()
     .then((config) => {
       const rtState = getRuntimeState();
+      state.baseRuntimeConfig = config;
       state.activeRoute = rtState.activeRoute;
-      speedTestService.setRuntimeConfig(config);
-      applyRuntimeBranding(config, rtState.activeRoute);
+      state.servers = buildServerCatalog(config, {
+        clientNetwork: state.clientNetwork,
+        customServers: state.customServers
+      });
+      if (!state.selectedServerId && state.servers.length > 0) {
+        state.selectedServerId = state.servers[0].id;
+      }
+      speedTestService.setRuntimeConfig(getEffectiveRuntimeConfig());
+      applyRuntimeBranding(getEffectiveRuntimeConfig(), rtState.activeRoute, getSelectedServer());
     })
     .catch(() => {
       const fallback = setRuntimeConfig(null, { usedFallback: true });
+      state.baseRuntimeConfig = fallback;
       state.activeRoute = RUNTIME_ROUTES.OFF_NET_FALLBACK;
-      speedTestService.setRuntimeConfig(fallback);
-      applyRuntimeBranding(fallback, RUNTIME_ROUTES.OFF_NET_FALLBACK);
+      state.servers = buildServerCatalog(fallback, {
+        clientNetwork: state.clientNetwork,
+        customServers: state.customServers
+      });
+      if (!state.selectedServerId && state.servers.length > 0) {
+        state.selectedServerId = state.servers[0].id;
+      }
+      speedTestService.setRuntimeConfig(getEffectiveRuntimeConfig());
+      applyRuntimeBranding(
+        getEffectiveRuntimeConfig(),
+        RUNTIME_ROUTES.OFF_NET_FALLBACK,
+        getSelectedServer()
+      );
     })
     .finally(() => {
       state.runtimeReady = true;
@@ -1324,6 +1743,7 @@ function initApp() {
         setBootLoadingControls(false);
       }
       lookingGlassPanel.refreshAvailability().catch(() => {});
+      refreshClientNetworkAndServers().catch(() => {});
     });
 
   try {

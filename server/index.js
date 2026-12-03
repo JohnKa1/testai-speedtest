@@ -28,6 +28,8 @@ const STREAM_LIMIT_RETRY_AFTER_SEC = 2;
 const DEFAULT_LOOKING_GLASS_BODY_BYTES = 2048; // 2 KB
 const DEFAULT_LOOKING_GLASS_RATE_LIMIT = 10; // req/min por IP
 const DEFAULT_LOOKING_GLASS_WINDOW_MS = 60_000;
+const DEFAULT_LOOKING_GLASS_MAX_PER_IP = 2;
+const DEFAULT_LOOKING_GLASS_MAX_GLOBAL = 12;
 
 // Preenchido uma única vez no boot com bytes aleatórios (evita compressão transparente de proxy/rede)
 const RAM_CHUNK = crypto.randomBytes(RAM_CHUNK_BYTES);
@@ -109,6 +111,21 @@ function isTrustedProxySocketIp(rawIp) {
     return false;
   }
 
+  return false;
+}
+
+function isLoopbackClientIp(rawIp) {
+  const ip = normalizeClientIpString(rawIp);
+  if (!ip) return false;
+
+  const family = net.isIP(ip);
+  if (family === 4) {
+    return ip.startsWith('127.');
+  }
+  if (family === 6) {
+    const lower = ip.toLowerCase();
+    return lower === '::1' || lower === '0:0:0:0:0:0:0:1' || lower === '0000:0000:0000:0000:0000:0000:0000:0001';
+  }
   return false;
 }
 
@@ -350,6 +367,69 @@ export function createMeasurementServer(options = {}) {
       : '';
   const metrics = options.metricsRegistry || createMetricsRegistry();
 
+  const maxLookingGlassPerIp = parsePositiveInt(
+    options.maxLookingGlassPerIp ?? process.env.LOOKING_GLASS_MAX_PER_IP,
+    DEFAULT_LOOKING_GLASS_MAX_PER_IP
+  );
+  const maxLookingGlassGlobal = parsePositiveInt(
+    options.maxLookingGlassGlobal ?? process.env.LOOKING_GLASS_MAX_GLOBAL,
+    DEFAULT_LOOKING_GLASS_MAX_GLOBAL
+  );
+
+  let activeLookingGlassGlobal = 0;
+  /** @type {Map<string, number>} */
+  const activeLookingGlassByIp = new Map();
+
+  const acquireLookingGlassSlot = (clientIp, req, res) => {
+    const ipKey = typeof clientIp === 'string' && clientIp.trim() ? clientIp.trim() : 'unknown';
+    const currentIpLg = activeLookingGlassByIp.get(ipKey) || 0;
+
+    if (currentIpLg >= maxLookingGlassPerIp) {
+      return {
+        allowed: false,
+        statusCode: 429,
+        code: 'LOOKING_GLASS_CONCURRENCY_LIMIT',
+        error: 'Muitas sondas Looking Glass simultâneas para este IP.',
+        retryAfterSec: STREAM_LIMIT_RETRY_AFTER_SEC
+      };
+    }
+
+    if (activeLookingGlassGlobal >= maxLookingGlassGlobal) {
+      return {
+        allowed: false,
+        statusCode: 503,
+        code: 'LOOKING_GLASS_BUSY',
+        error: 'Capacidade simultânea de Looking Glass atingida temporariamente.',
+        retryAfterSec: STREAM_LIMIT_RETRY_AFTER_SEC + 1
+      };
+    }
+
+    activeLookingGlassGlobal += 1;
+    activeLookingGlassByIp.set(ipKey, currentIpLg + 1);
+
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      activeLookingGlassGlobal = Math.max(0, activeLookingGlassGlobal - 1);
+      const next = (activeLookingGlassByIp.get(ipKey) || 1) - 1;
+      if (next <= 0) {
+        activeLookingGlassByIp.delete(ipKey);
+      } else {
+        activeLookingGlassByIp.set(ipKey, next);
+      }
+    };
+
+    req.once('aborted', release);
+    req.once('close', release);
+    req.once('error', release);
+    res.once('close', release);
+    res.once('error', release);
+    res.once('finish', release);
+
+    return { allowed: true, release };
+  };
+
   const lookingGlassLimiter = createRateLimiter({
     maxRequests: parsePositiveInt(
       options.lookingGlassRateLimit ?? process.env.LOOKING_GLASS_RATE_LIMIT,
@@ -363,16 +443,41 @@ export function createMeasurementServer(options = {}) {
       ? options.lookingGlassProbe
       : probeTcpLatency;
 
-  const commonHeaders = {
+  const securityBaseHeaders = {
     'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-TestAi-Route': 'on-net'
+  };
+
+  const commonHeaders = {
+    ...securityBaseHeaders,
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With, Authorization',
     'Access-Control-Expose-Headers': 'Server-Timing, X-TestAi-Route, Retry-After',
     'Access-Control-Max-Age': '86400',
-    'Timing-Allow-Origin': allowedOrigin,
-    'X-TestAi-Route': 'on-net'
+    'Timing-Allow-Origin': allowedOrigin
   };
+
+  const metricsHeaders = {
+    ...securityBaseHeaders
+  };
+
+  const lookingGlassHeaders =
+    allowedOrigin !== '*'
+      ? {
+          ...securityBaseHeaders,
+          'Access-Control-Allow-Origin': allowedOrigin,
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With, Authorization',
+          'Access-Control-Expose-Headers': 'Retry-After',
+          'Access-Control-Max-Age': '86400',
+          Vary: 'Origin'
+        }
+      : {
+          ...securityBaseHeaders
+        };
 
   return http.createServer((req, res) => {
     const reqStartNs = process.hrtime.bigint();
@@ -400,13 +505,6 @@ export function createMeasurementServer(options = {}) {
       return release;
     };
 
-    if (method === 'OPTIONS') {
-      metricRoute = 'options';
-      res.writeHead(204, commonHeaders);
-      res.end();
-      return;
-    }
-
     let parsedUrl;
     try {
       parsedUrl = new URL(req.url || '/', 'http://localhost');
@@ -417,28 +515,59 @@ export function createMeasurementServer(options = {}) {
     }
 
     const pathname = parsedUrl.pathname;
+
+    if (method === 'OPTIONS') {
+      metricRoute = 'options';
+      const optHeaders =
+        pathname === '/metrics'
+          ? metricsHeaders
+          : pathname === '/api/looking-glass'
+            ? lookingGlassHeaders
+            : commonHeaders;
+      res.writeHead(204, optHeaders);
+      res.end();
+      return;
+    }
+
     metricRoute = resolveMetricRoute(pathname, method);
 
     if (pathname === '/metrics' && method === 'GET') {
       if (!metricsEnabled) {
-        sendJson(res, 404, { ok: false, error: 'Métricas desabilitadas.' }, commonHeaders);
+        sendJson(res, 404, { ok: false, error: 'Métricas desabilitadas.' }, metricsHeaders);
         return;
       }
 
-      if (metricsToken && !isValidMetricsAuth(req, metricsToken)) {
-        sendJson(
-          res,
-          401,
-          { ok: false, error: 'Autenticação Bearer inválida ou ausente.' },
-          commonHeaders,
-          { 'WWW-Authenticate': 'Bearer realm="testai-metrics"' }
-        );
-        return;
+      if (metricsToken) {
+        if (!isValidMetricsAuth(req, metricsToken)) {
+          sendJson(
+            res,
+            401,
+            { ok: false, error: 'Autenticação Bearer inválida ou ausente.' },
+            metricsHeaders,
+            { 'WWW-Authenticate': 'Bearer realm="testai-metrics"' }
+          );
+          return;
+        }
+      } else {
+        const rawSocketIp = typeof req?.socket?.remoteAddress === 'string' ? req.socket.remoteAddress : '';
+        const effectiveClientIp = resolveClientIp(req, { trustProxy });
+        if (!isLoopbackClientIp(rawSocketIp) || !isLoopbackClientIp(effectiveClientIp)) {
+          sendJson(
+            res,
+            403,
+            {
+              ok: false,
+              error: 'Acesso a /metrics restrito a loopback quando METRICS_TOKEN não está configurado.'
+            },
+            metricsHeaders
+          );
+          return;
+        }
       }
 
       const body = metrics.renderPrometheus();
       res.writeHead(200, {
-        ...commonHeaders,
+        ...metricsHeaders,
         'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
         'Content-Length': String(Buffer.byteLength(body))
       });
@@ -650,8 +779,27 @@ export function createMeasurementServer(options = {}) {
 
     if (pathname === '/api/looking-glass' && method === 'POST') {
       const clientIp = resolveClientIp(req, { trustProxy });
+      const lgSlot = acquireLookingGlassSlot(clientIp, req, res);
+      if (!lgSlot.allowed) {
+        metrics.recordLookingGlassOutcome('rate_limited');
+        sendJson(
+          res,
+          lgSlot.statusCode,
+          {
+            ok: false,
+            error: lgSlot.error,
+            code: lgSlot.code,
+            retryAfterSec: lgSlot.retryAfterSec
+          },
+          lookingGlassHeaders,
+          { 'Retry-After': String(lgSlot.retryAfterSec) }
+        );
+        return;
+      }
+
       const rateState = lookingGlassLimiter.check(clientIp);
       if (!rateState.allowed) {
+        lgSlot.release();
         metrics.recordLookingGlassOutcome('rate_limited');
         sendJson(
           res,
@@ -661,7 +809,7 @@ export function createMeasurementServer(options = {}) {
             error: 'Limite de consultas Looking Glass atingido. Tente novamente em instantes.',
             retryAfterSec: rateState.retryAfterSec
           },
-          commonHeaders,
+          lookingGlassHeaders,
           { 'Retry-After': String(rateState.retryAfterSec) }
         );
         return;
@@ -679,12 +827,14 @@ export function createMeasurementServer(options = {}) {
             target: resolved.target
           });
           metrics.recordLookingGlassOutcome('ok');
+          lgSlot.release();
           releaseLg();
           if (!res.writableEnded) {
-            sendJson(res, 200, { ok: true, ...probeResult }, commonHeaders);
+            sendJson(res, 200, { ok: true, ...probeResult }, lookingGlassHeaders);
           }
         })
         .catch((err) => {
+          lgSlot.release();
           releaseLg();
           if (res.writableEnded) return;
           if (err instanceof LookingGlassError) {
@@ -696,7 +846,7 @@ export function createMeasurementServer(options = {}) {
               res,
               err.statusCode,
               { ok: false, error: err.message, code: err.code },
-              commonHeaders,
+              lookingGlassHeaders,
               extraHeaders
             );
             return;
@@ -706,7 +856,7 @@ export function createMeasurementServer(options = {}) {
             res,
             500,
             { ok: false, error: 'Erro interno ao executar sonda Looking Glass.' },
-            commonHeaders
+            lookingGlassHeaders
           );
         });
       return;

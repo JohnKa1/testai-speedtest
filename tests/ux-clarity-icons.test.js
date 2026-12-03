@@ -101,9 +101,12 @@ test('rótulos pós-teste: botão exibe "Testar novamente" e status "Teste concl
 
   const prevDocument = globalThis.document;
   const startBtnSimple = createDomNode('button', 'startBtnSimple');
+  const cancelBtnSimple = createDomNode('button', 'cancelBtnSimple');
+  cancelBtnSimple.classList.add('hidden');
   const startBtnAdv = createDomNode('button', 'startBtnAdv');
   const byId = new Map([
     ['startBtnSimple', startBtnSimple],
+    ['cancelBtnSimple', cancelBtnSimple],
     ['startBtnAdv', startBtnAdv]
   ]);
 
@@ -117,12 +120,19 @@ test('rótulos pós-teste: botão exibe "Testar novamente" e status "Teste concl
 
     setRunningControls(false, { hasCompleted: false });
     assert.equal(startBtnSimple.textContent, 'Iniciar Teste');
+    assert.equal(startBtnSimple.disabled, false);
+    assert.equal(cancelBtnSimple.classList.contains('hidden'), true);
 
     setRunningControls(true, { hasCompleted: true });
-    assert.equal(startBtnSimple.textContent, 'Cancelar Teste');
+    assert.equal(startBtnSimple.textContent, 'Medindo...');
+    assert.equal(startBtnSimple.disabled, true);
+    assert.equal(startBtnSimple.getAttribute('aria-busy'), 'true');
+    assert.equal(cancelBtnSimple.classList.contains('hidden'), false);
 
     setRunningControls(false, { hasCompleted: true });
     assert.equal(startBtnSimple.textContent, 'Testar novamente');
+    assert.equal(startBtnSimple.disabled, false);
+    assert.equal(cancelBtnSimple.classList.contains('hidden'), true);
     assert.ok(startBtnSimple.children.some((c) => c.tagName === 'svg'));
   } finally {
     globalThis.document = prevDocument;

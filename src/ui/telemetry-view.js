@@ -459,7 +459,12 @@ export function setRunningControls(isRunning, { hasCompleted = false } = {}) {
   document.body?.classList?.toggle('is-measuring', active);
 
   const btnAdv = document.getElementById('startBtnAdv');
-  const btnSimple = document.getElementById('startBtnSimple');
+  const btnSimple = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('startBtnSimple')
+  );
+  const cancelBtnSimple = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('cancelBtnSimple')
+  );
   const profileSel = /** @type {HTMLSelectElement | null} */ (
     document.getElementById('profileSelect')
   );
@@ -483,13 +488,32 @@ export function setRunningControls(isRunning, { hasCompleted = false } = {}) {
   }
   if (btnSimple) {
     const simpleLabel = active
-      ? 'Cancelar Teste'
+      ? 'Medindo...'
       : hasCompleted
         ? 'Testar novamente'
         : 'Iniciar Teste';
-    const simpleIcon = active ? 'stop' : hasCompleted ? 'refresh' : 'play';
+    const simpleIcon = active ? 'radar' : hasCompleted ? 'refresh' : 'play';
+    btnSimple.disabled = active;
+    btnSimple.setAttribute('aria-busy', String(active));
     setButtonIconAndLabel(btnSimple, simpleIcon, simpleLabel);
-    btnSimple.classList.toggle('cancel', active);
+    btnSimple.classList.toggle('is-measuring', active);
+  }
+  if (cancelBtnSimple) {
+    cancelBtnSimple.classList.toggle('hidden', !active);
+    cancelBtnSimple.disabled = !active;
+  }
+
+  const routeBtn = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('routeOriginBadge')
+  );
+  if (routeBtn) {
+    routeBtn.disabled = active;
+    if (active) {
+      routeBtn.setAttribute?.('aria-expanded', 'false');
+    }
+  }
+  if (active) {
+    document.getElementById('serverSelectorPopover')?.classList?.add('hidden');
   }
 }
 
@@ -527,13 +551,18 @@ export function setBootLoadingControls(isBooting) {
 }
 
 /**
- * Atualiza o selo visual discreto de rota ativa (On-Net vs Off-Net / Cloudflare),
+ * Atualiza o selo visual discreto de rota/servidor ativo (On-Net vs Off-Net / Cloudflare / Custom),
  * mantendo paridade entre modo completo e Modo Widget (`?embed=1`).
  *
  * @param {any} config
  * @param {'on-net' | 'off-net-fallback'} [activeRoute]
+ * @param {{
+ *   selectedServer?: import('../types.js').MeasurementServerInfo | null,
+ *   selectionMode?: 'auto' | 'manual',
+ *   colo?: string | null
+ * }} [options]
  */
-export function updateRouteOriginBadge(config, activeRoute = 'off-net-fallback') {
+export function updateRouteOriginBadge(config, activeRoute = 'off-net-fallback', options = {}) {
   if (typeof document === 'undefined' || !document) return;
   const badgeEl = document.getElementById('routeOriginBadge');
   if (!badgeEl) return;
@@ -541,12 +570,30 @@ export function updateRouteOriginBadge(config, activeRoute = 'off-net-fallback')
   const isOnNet = activeRoute === 'on-net';
   const rawIsp = typeof config?.ispName === 'string' ? config.ispName.trim() : '';
   const ispLabel = rawIsp || 'Provedor';
-  const labelText = isOnNet
-    ? `Servidor Local • ${ispLabel}`
-    : 'Rota Externa • Cloudflare';
+  const srv = options.selectedServer || config?.selectedServerMeta || null;
+  const isCustom = Boolean(srv?.isCustom);
+  const isDefaultCf = !srv || srv.id === 'cloudflare-edge';
+
+  let labelText;
+  if (isOnNet) {
+    const secondaryNodeLabel =
+      srv && srv.id !== 'local-on-net' ? srv.shortName || srv.name : '';
+    labelText = secondaryNodeLabel
+      ? `Servidor Local • ${secondaryNodeLabel}`
+      : `Servidor Local • ${ispLabel}`;
+  } else if (isCustom) {
+    labelText = `Servidor Custom • ${srv.shortName || srv.name}`;
+  } else if (!isDefaultCf && srv?.shortName) {
+    labelText = `Rota Externa • ${srv.shortName}`;
+  } else {
+    labelText = 'Rota Externa • Cloudflare';
+  }
+
   const explanation = isOnNet
     ? 'Medição On-Net: o teste ocorre diretamente contra o servidor local do provedor, avaliando com precisão a sua rede de acesso sem depender de rotas externas.'
-    : 'Medição Off-Net: o teste utiliza a borda externa Cloudflare Anycast (modo demonstração ou fallback, sujeito a rotas externas ao seu provedor).';
+    : isCustom
+      ? `Medição em servidor customizado (${srv?.shortName || ''}). Clique para trocar ou detectar automaticamente o servidor mais próximo.`
+      : 'Medição Off-Net em servidor externo. Clique para escolher manualmente ou detectar automaticamente o servidor mais próximo da sua região.';
 
   badgeEl.setAttribute('data-route', isOnNet ? 'on-net' : 'off-net-fallback');
   badgeEl.setAttribute('title', explanation);
@@ -554,12 +601,31 @@ export function updateRouteOriginBadge(config, activeRoute = 'off-net-fallback')
   badgeEl.setAttribute('aria-label', `${labelText}. ${explanation}`);
   badgeEl.classList?.toggle('tone-good', isOnNet);
   badgeEl.classList?.toggle('tone-warning', !isOnNet);
+  badgeEl.classList?.toggle('is-custom-route', !isOnNet && isCustom);
 
   const textNode = document.getElementById('routeOriginText');
   if (textNode) {
     textNode.textContent = labelText;
   } else {
     badgeEl.textContent = labelText;
+  }
+
+  const pingChip = document.getElementById('routePingChip');
+  if (pingChip) {
+    const pingMs = srv?.pingMs;
+    const coloCode = options.colo || srv?.colo || null;
+    if (typeof pingMs === 'number' && Number.isFinite(pingMs)) {
+      pingChip.textContent = coloCode && isDefaultCf
+        ? `${coloCode} · ${Math.round(pingMs)} ms`
+        : `${Math.round(pingMs)} ms`;
+      pingChip.classList?.remove('hidden');
+    } else if (coloCode && isDefaultCf) {
+      pingChip.textContent = String(coloCode);
+      pingChip.classList?.remove('hidden');
+    } else {
+      pingChip.textContent = '';
+      pingChip.classList?.add('hidden');
+    }
   }
 }
 

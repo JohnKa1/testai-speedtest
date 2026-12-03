@@ -88,8 +88,9 @@ function createSampleResult({
   };
 }
 
-test('history.service grava até 10 testes, recupera JSON corrompido e limpa histórico', () => {
+test('history.service mantém até 10 testes em sessão RAM, expurga JSON legado/corrompido e limpa histórico', () => {
   const storage = createMemoryStorage();
+  clearHistory(storage);
 
   for (let i = 1; i <= 12; i += 1) {
     const entry = buildHistoryEntry(
@@ -108,10 +109,13 @@ test('history.service grava até 10 testes, recupera JSON corrompido e limpa his
   assert.equal(loaded[9].id, 'run-3');
   assert.equal(loaded[0].ispName, 'LinkSul');
   assert.equal(loaded[0].serverLabel, 'BNG-01');
+  assert.equal(storage.getItem(HISTORY_STORAGE_KEY), null);
 
-  // Recuperação segura quando JSON está corrompido
+  // Expurgo seguro quando JSON legado/corrompido existia no storage
+  clearHistory(storage);
   const corruptedStorage = createMemoryStorage({ [HISTORY_STORAGE_KEY]: '{json-invalido' });
   assert.deepEqual(loadHistoryEntries(corruptedStorage), []);
+  assert.equal(corruptedStorage.getItem(HISTORY_STORAGE_KEY), null);
 
   // Storage nulo/bloqueado não lança exceção
   assert.deepEqual(loadHistoryEntries(null), []);

@@ -216,6 +216,31 @@
     justify-content: flex-start;
   }
 
+  .route-status-bar {
+    justify-content: stretch;
+  }
+
+  .route-pill-cluster {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .route-origin-badge,
+  .ip-identity-badge {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .route-popover {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+
+  .ip-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
   #networkStatusPill,
   .pill-action-btn {
     flex: 1 1 140px;
@@ -224,27 +249,35 @@
 
   .simple-hero-card,
   .simple-hero-card.card.glass {
-    padding: var(--sp-4) var(--sp-2);
-    gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-2);
+    gap: var(--sp-3);
   }
 
   .simple-speed-stage {
     width: 100%;
+    max-width: 340px;
   }
 
-  .simple-cta-row {
+  .simple-primary-action {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+  }
+
+  .simple-primary-action .btn-primary,
+  .simple-primary-action .simple-cancel-btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .simple-secondary-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-2);
   }
 
-  .simple-cta-row .btn-primary {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .simple-cta-row .btn-secondary {
+  .simple-secondary-actions .btn-secondary {
     width: 100%;
     min-width: 0;
     min-height: 48px;

@@ -40,6 +40,95 @@ function readStreamCount(value, fallback) {
   return Math.max(1, Math.min(8, intVal));
 }
 
+const MAX_CONFIG_SERVERS = 20;
+
+function readSafeConfigEndpointUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || /[\u0000-\u001F\s]/.test(trimmed)) return null;
+  if (trimmed.startsWith('//')) return null;
+  if (/^(javascript|data|file|ftp|vbscript):/i.test(trimmed)) return null;
+
+  // Caminho relativo same-origin explícito (ex.: /api/down ou /pop2/api/down)
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+function readOptionalCoord(value, min, max) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= min && num <= max ? num : null;
+}
+
+function sanitizeRuntimeServers(rawServers, fallbackProvider) {
+  if (!Array.isArray(rawServers) || rawServers.length === 0) {
+    return [];
+  }
+
+  const out = [];
+  const seenIds = new Set();
+
+  for (const rawItem of rawServers) {
+    if (out.length >= MAX_CONFIG_SERVERS) break;
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+
+    const rawId = typeof rawItem.id === 'string' ? rawItem.id.trim() : '';
+    if (!rawId || /[\u0000-\u001F]/.test(rawId) || rawId === 'local-on-net') continue;
+    const id = rawId.slice(0, 64);
+    if (seenIds.has(id)) continue;
+
+    const rawEp =
+      rawItem.endpoints && typeof rawItem.endpoints === 'object' && !Array.isArray(rawItem.endpoints)
+        ? rawItem.endpoints
+        : null;
+    if (!rawEp) continue;
+
+    const down = readSafeConfigEndpointUrl(rawEp.down);
+    const up = readSafeConfigEndpointUrl(rawEp.up);
+    if (!down || !up) continue;
+
+    const ping = readSafeConfigEndpointUrl(rawEp.ping) || down;
+    const meta = readSafeConfigEndpointUrl(rawEp.meta);
+
+    seenIds.add(id);
+    const name = readNonEmptyString(rawItem.name, id).slice(0, 100);
+    const shortName = readNonEmptyString(rawItem.shortName, name).slice(0, 60);
+
+    out.push({
+      id,
+      name,
+      shortName,
+      provider: readNonEmptyString(rawItem.provider, fallbackProvider).slice(0, 80),
+      city: typeof rawItem.city === 'string' ? rawItem.city.trim().slice(0, 80) : '',
+      country: typeof rawItem.country === 'string' ? rawItem.country.trim().slice(0, 24) : '',
+      region: readNonEmptyString(rawItem.region, 'Configurado').slice(0, 80),
+      protocol: rawItem.protocol === 'librespeed' ? 'librespeed' : 'testai',
+      routeType: rawItem.routeType === 'on-net' ? 'on-net' : 'off-net-fallback',
+      isAnycast: Boolean(rawItem.isAnycast),
+      lat: readOptionalCoord(rawItem.lat, -90, 90),
+      lon: readOptionalCoord(rawItem.lon, -180, 180),
+      endpoints: {
+        down,
+        up,
+        ping,
+        meta
+      }
+    });
+  }
+
+  return out;
+}
+
 /**
  * Mescla uma configuração bruta com o objeto padrão garantindo tipos válidos.
  *
@@ -67,8 +156,11 @@ export function mergeRuntimeConfig(raw) {
       ? rawEndpoints.meta.trim()
       : null;
 
+  const ispName = readNonEmptyString(src.ispName, DEFAULT_RUNTIME_CONFIG.ispName);
+  const sanitizedServers = sanitizeRuntimeServers(src.servers, ispName);
+
   return {
-    ispName: readNonEmptyString(src.ispName, DEFAULT_RUNTIME_CONFIG.ispName),
+    ispName,
     serverLabel: readNonEmptyString(src.serverLabel, DEFAULT_RUNTIME_CONFIG.serverLabel),
     measurementMode,
     parallelStreams: {
@@ -80,7 +172,8 @@ export function mergeRuntimeConfig(raw) {
       up: readNonEmptyString(rawEndpoints.up, DEFAULT_RUNTIME_CONFIG.endpoints.up),
       ping: readNonEmptyString(rawEndpoints.ping, DEFAULT_RUNTIME_CONFIG.endpoints.ping),
       meta: metaCandidate
-    }
+    },
+    ...(sanitizedServers.length > 0 ? { servers: sanitizedServers } : {})
   };
 }
 

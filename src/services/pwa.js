@@ -84,6 +84,7 @@ export function shouldBypassPwaCache(
     pathname === '/download' ||
     pathname === '/upload' ||
     pathname === '/ping' ||
+    pathname === '/meta' ||
     pathname === '/metrics' ||
     pathname === '/config.json' ||
     pathname === '/robots.txt' ||
