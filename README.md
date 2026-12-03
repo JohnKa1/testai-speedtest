@@ -5,9 +5,9 @@
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-10B981)
 ![Stack](https://img.shields.io/badge/stack-Vanilla%20JS%20%2B%20Vite%207-60A5FA)
 ![Dependências de Runtime](https://img.shields.io/badge/runtime%20deps-0-10B981)
-![Testes Automatizados](https://img.shields.io/badge/testes-123%20passando%20(14%20su%C3%ADtes%20%C2%B7%20node%3Atest)-60A5FA)
+![Testes Automatizados](https://img.shields.io/badge/testes-174%20passando%20(18%20su%C3%ADtes%20%C2%B7%20node%3Atest)-60A5FA)
 
-Aplicação web de diagnóstico de rede, Looking Glass TCP e análise comparativa de capacidade Wi-Fi/hardware de dispositivos. Projetada com **zero dependências de runtime**, **zero `innerHTML` / `outerHTML` / `insertAdjacentHTML`** (DOM 100% seguro via `createElement`, `createElementNS` e `textContent`), backend opcional em Node.js puro em RAM e **123 testes automatizados** em **14 suítes** (`node:test`).
+Aplicação web de diagnóstico de rede, Looking Glass TCP e análise comparativa de capacidade Wi-Fi/hardware de dispositivos. Projetada com **zero dependências de runtime**, **zero `innerHTML` / `outerHTML` / `insertAdjacentHTML`** (DOM 100% seguro via `createElement`, `createElementNS` e `textContent`), backend opcional em Node.js puro em RAM e **174 testes automatizados** em **18 suítes** (`node:test`).
 
 ---
 
@@ -74,6 +74,27 @@ Aplicação web de diagnóstico de rede, Looking Glass TCP e análise comparativ
 
 ---
 
+### 2.3 Seleção de Servidor Customizado, Região Estimada e Privacidade de IP
+
+#### Servidor Customizado (`#customServerInput`), Proteção Anti-SSRF e CSP
+1. **Fluxo dual na folha *Servidores de Medição*:** o campo `#customServerInput` filtra instantaneamente a lista de servidores exibida enquanto o usuário digita e, ao submeter pelo botão **Validar**, executa `probeCustomServer()` ([`src/services/server-registry.service.js`](./src/services/server-registry.service.js)), mantendo até `5` servidores válidos (`MAX_CUSTOM_SERVERS`) salvos localmente em `localStorage` (`testai_custom_servers_v1`).
+2. **Validação estrita Anti-SSRF (`validateCustomServerInput` / `sanitizeAndValidateCustomServer`):**
+   - Exige **HTTPS obrigatório** fora do ambiente local de desenvolvimento (`localhost` / `127.0.0.1` só permite HTTP em dev); rejeita esquemas perigosos (`javascript:`, `data:`, `file:`, `ftp:`, `vbscript:`), credenciais na URL (`user:pass@`), fragmentos (`#`) e parâmetros de query sensíveis (`token`, `auth`, `secret`, `password`, `api_key`, `jwt`, etc.).
+   - Bloqueia endereços de rede privada, loopback, link-local, metadata e faixas reservadas tanto em **IPv4** (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `0.0.0.0/8`, multicast) quanto em **IPv6** (`::`, `::1`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `2001:db8::/32`, `2001::/32`, `ff00::/8`, além de endereços encapsulados IPv4-mapped/compatible, NAT64 `64:ff9b::/96` e 6to4 `2002::/16`).
+   - Revalida todos os endpoints (`down`, `up`, `ping`, `meta`) na gravação, na restauração do `localStorage` e antes da medição, exigindo mesma origem e descartando respostas com `Content-Type: text/html`.
+3. **Compatibilidade com CSP (`vercel.json`):** na implantação pública, a política `Content-Security-Policy` define **`connect-src 'self' https:`** ([`vercel.json`](./vercel.json)), permitindo conexões HTTPS iniciadas pelo navegador para servidores customizados validados — desde que o servidor remoto envie cabeçalhos **CORS** válidos (`Access-Control-Allow-Origin`) nas rotas sondadas.
+
+#### Origem de `"Sua região"` e Modos de Privacidade (`masked` vs. `hidden`)
+1. **Origem de `"Sua região"` (`fetchClientNetworkInfo` em `src/services/client-network.service.js`):**
+   - **Instância On-Net (Provedor):** consulta exclusivamente `/api/meta` (`endpoints.meta`) da própria infraestrutura do provedor e não realiza fallback para serviços externos de IP.
+   - **Demo Pública / Off-Net:** consulta `https://speed.cloudflare.com/meta` (`IP`, `ASN`, `asOrganization`, `city`, `region`, `country`, `colo` e coordenadas) com tradução dos códigos IATA via `CLOUDFLARE_COLO_MAP` e *fallback* para `https://one.one.one.one/cdn-cgi/trace`. O rótulo *"Sua região"* representa uma estimativa geográfica da borda/roteamento Anycast ou ISP, não geolocalização por GPS.
+2. **Modos de privacidade de IP (`testai_ip_share_mode_v1`):**
+   - **`masked` (Parcial — padrão):** mascara o último octeto em IPv4 (`x.y.z.•••`) e mantém apenas o prefixo de 3 grupos em IPv6 (`a:b:c::••••`) na interface, card PNG, resumo e laudo `.TXT` (inclusive no hash verificador `TA-XXXXXXXX`).
+   - **`full` (Completo):** exibe o endereço completo na sessão atual para depuração de suporte.
+   - **`hidden` (Oculto):** `shouldAutoFetchClientNetwork('hidden')` retorna `false` — o navegador realiza **zero chamadas externas** a `/meta` ou `/cdn-cgi/trace` durante o boot ou atualização e descarta imediatamente qualquer dado de IP mantido em memória.
+
+---
+
 ## 3. Como Incorporar em Provedores (Modo Widget `?embed=1`)
 
 > **Atenção para Provedores (ISPs):** **NÃO incorpore a URL da Demo Pública (`testai-speedtest.vercel.app`) no site oficial ou na Central do Assinante do provedor.** A demo pública mede a rota externa até a Cloudflare (*Off-Net*), exibindo o aviso `Rota Externa • Cloudflare`, e está sujeita a congestionamento de trânsito/peering fora da sua rede. Para aferir a entrega real da sua última milha/BNG com selo `Servidor Local • <Seu ISP>`, hospede a instância no seu próprio POP.
@@ -129,9 +150,9 @@ Consulte os contratos detalhados em [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE
 - `src/config/`: perfis de medição (`TEST_PROFILES`) e limiares de diagnóstico/gaming.
 - `src/diagnostics/`: regras compartilhadas de estabilidade, *Spike Guard* e perda de sondas (`stability-rules.js`), diagnóstico multidimensional (`connection-diagnostics.js`), gaming (`gaming-analyzer.js`) e estabilidade/capacidades (`capability-advisor.js`).
 - `src/services/` e `src/storage/`: motor multi-stream (`speedtest.service.js`), `runtime-config.js`, PWA (`pwa.js`), card Canvas (`share-card.js`), selos de uso (`usage-verdict.js`), histórico unificado `schemaVersion: 2` (`history.storage.js` + `history.service.js`), cliente Looking Glass (`looking-glass.service.js`) e lookup de dispositivos (`device-specs.service.js`).
-- `src/ui/` e `src/main.js`: módulos seguros de interface (`telemetry-view.js`, `simple-view.js`, `insights-view.js`, `diagnostics-view.js`, `looking-glass-view.js`, `history-view.js`, `device-panel.js` e `icons.js`).
-- `src/styles/`: design system modular baseado exclusivamente em tokens em `tokens.css`.
-- `tests/`: **14 suítes** cobrindo **123 testes** em Node.js nativo (`node --test tests/*.test.js`).
+- `src/ui/` e `src/main.js`: módulos seguros de interface (`sheet.js` como folha de foco única modal, `device-model-dialog.js` desacoplado sobre `sheet.js`, `device-panel.js`, `route-server-view.js`, `telemetry-view.js`, `simple-view.js`, `insights-view.js`, `diagnostics-view.js`, `looking-glass-view.js`, `history-view.js` e `icons.js`).
+- `src/styles/`: design system modular baseado exclusivamente em tokens em `tokens.css` (incluindo família `--tint-*`).
+- `tests/`: **18 suítes** cobrindo **174 testes** em Node.js nativo (`node --test tests/*.test.js`).
 
 ---
 
@@ -146,7 +167,7 @@ npm install
 npm run dev           # Servidor de desenvolvimento Vite
 npm run start:server  # Micro-servidor Node.js de medição + Looking Glass + /metrics (porta 3001)
 npm run typecheck     # Verificação estática JSDoc (tsc -p tsconfig.json)
-npm test              # Executa todas as 14 suítes (123 testes)
+npm test              # Executa todas as 18 suítes (174 testes)
 npm run build         # Gera build de produção em dist/
 npm run preview       # Pré-visualiza dist/ localmente
 ```

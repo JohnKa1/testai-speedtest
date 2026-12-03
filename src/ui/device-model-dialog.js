@@ -56,6 +56,10 @@ export function createDeviceModelDialog(config = {}) {
   let fallbackTriggerEl = null;
   let fallbackIsOpen = false;
   let viewportListening = false;
+  /** @type {number | null} */
+  let viewportFrameId = null;
+  /** @type {number | null} */
+  let preMeasuredVvHeight = null;
   let sheetRegistered = false;
 
   const getEl = (id) => doc?.getElementById?.(id) || null;
@@ -70,28 +74,59 @@ export function createDeviceModelDialog(config = {}) {
     }
   };
 
-  const syncVisualViewport = () => {
+  const cancelViewportFrame = () => {
+    if (viewportFrameId !== null) {
+      win?.cancelAnimationFrame?.(viewportFrameId);
+      viewportFrameId = null;
+    }
+  };
+
+  const applyViewportHeightValue = (vvHeight) => {
     const sheetEl = getEl('deviceModelSheet');
-    const vv = win?.visualViewport;
-    if (!sheetEl?.style || !vv || typeof vv.height !== 'number') return;
-    const avail = Math.max(260, Math.round(vv.height - 24));
+    if (!sheetEl?.style || typeof vvHeight !== 'number' || !Number.isFinite(vvHeight)) return;
+    const avail = Math.max(260, Math.round(vvHeight - 24));
     sheetEl.style.setProperty?.('--vv-height', `${avail}px`);
+  };
+
+  const syncVisualViewport = () => {
+    const vv = win?.visualViewport;
+    if (!vv || typeof vv.height !== 'number') return;
+    applyViewportHeightValue(vv.height);
+  };
+
+  const scheduleVisualViewportSync = () => {
+    if (typeof win?.requestAnimationFrame !== 'function') {
+      syncVisualViewport();
+      return;
+    }
+    cancelViewportFrame();
+    viewportFrameId = win.requestAnimationFrame(() => {
+      viewportFrameId = null;
+      syncVisualViewport();
+    });
   };
 
   const attachViewportListeners = () => {
     const vv = win?.visualViewport;
     if (!vv || viewportListening) return;
     viewportListening = true;
-    syncVisualViewport();
-    vv.addEventListener?.('resize', syncVisualViewport);
-    vv.addEventListener?.('scroll', syncVisualViewport);
+    if (preMeasuredVvHeight !== null) {
+      applyViewportHeightValue(preMeasuredVvHeight);
+      preMeasuredVvHeight = null;
+    } else {
+      scheduleVisualViewportSync();
+    }
+    vv.addEventListener?.('resize', scheduleVisualViewportSync);
+    vv.addEventListener?.('scroll', scheduleVisualViewportSync);
   };
 
   const detachViewportListeners = () => {
+    cancelViewportFrame();
+    preMeasuredVvHeight = null;
     const vv = win?.visualViewport;
     if (vv && viewportListening) {
-      vv.removeEventListener?.('resize', syncVisualViewport);
-      vv.removeEventListener?.('scroll', syncVisualViewport);
+      vv.removeEventListener?.('resize', scheduleVisualViewportSync);
+      vv.removeEventListener?.('scroll', scheduleVisualViewportSync);
     }
     viewportListening = false;
     const sheetEl = getEl('deviceModelSheet');
@@ -420,10 +455,18 @@ export function createDeviceModelDialog(config = {}) {
     brandMeta,
     { triggerEl = null, preserveInput = false, focusInput = true } = {}
   ) => {
+    // Mede VisualViewport antes das mutações DOM de prepareBrand/open para evitar ForcedReflow
+    const vv = win?.visualViewport;
+    preMeasuredVvHeight = vv && typeof vv.height === 'number' ? vv.height : null;
+
     prepareBrand(brandMeta, { preserveInput });
 
     if (sheetManager) {
-      return sheetManager.open(sheetId, { forceOpen: true, triggerEl });
+      const opened = sheetManager.open(sheetId, { forceOpen: true, triggerEl });
+      if (!opened) {
+        preMeasuredVvHeight = null;
+      }
+      return opened;
     }
 
     const sheetEl = getEl('deviceModelSheet');

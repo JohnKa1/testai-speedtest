@@ -316,7 +316,7 @@
                   id="customServerInput"
                   class="control-input custom-server-input"
                   maxlength="160"
-                  placeholder="Buscar servidor ou digitar host HTTPS compatível (ex.: speed.seuprovedor.com.br)"
+                  placeholder="Buscar ou host HTTPS"
                   aria-label="Buscar servidor ou digitar endereço HTTPS liberado"
                 />
               </div>
@@ -647,10 +647,10 @@
           <div class="control-group">
             <label class="control-label" for="profileSelect">Perfil de medição</label>
             <select id="profileSelect" class="control-select">
-              <option value="light">Econômico / Sondagem Rápida (até 100 Mbps ou 4G/5G)</option>
-              <option value="standard" selected>Padrão Adaptativo (de 100 Mbps a 1 Gbps)</option>
-              <option value="multigig">Alta Capacidade (de 1 Gbps a 2,5 Gbps ou mais)</option>
-              <option value="stability">Estabilidade Prolongada (foco em Bufferbloat)</option>
+              <option value="light">Rápido / Móvel (4G/5G)</option>
+              <option value="standard" selected>Padrão (100 Mbps a 1 Gbps)</option>
+              <option value="multigig">Multi-Gigabit (1 a 2,5 Gbps+)</option>
+              <option value="stability">Estabilidade (Bufferbloat)</option>
             </select>
           </div>
 
@@ -1129,7 +1129,7 @@
                   <div class="current-speed-box">
                     <span class="eyebrow" id="liveMetricTitle">VAZÃO ATUAL</span>
                     <div class="speed-number-row">
-                      <span class="speed-number" id="currentSpeed">0.0</span>
+                      <span class="speed-number" id="currentSpeed">0,0</span>
                       <span class="unit" id="advSpeedUnit">Mbps</span>
                     </div>
                     <span class="phase-badge" id="phaseLabel">Aguardando</span>

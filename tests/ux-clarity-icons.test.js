@@ -4,8 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { evaluateConnection } from '../src/diagnostics/connection-diagnostics.js';
+import { evaluateGamingReadiness } from '../src/diagnostics/gaming-analyzer.js';
 import { buildShareSummaryText } from '../src/services/share-card.js';
 import { evaluateUsageProfiles } from '../src/services/usage-verdict.js';
+import { exportHistoryCsv, exportHistoryJson, toHistoryRecord } from '../src/storage/history.storage.js';
+import { renderTechnicalPanel } from '../src/ui/diagnostics-view.js';
+import { renderHistoryPanel } from '../src/ui/history-view.js';
 import { createSvgIcon, SVG_ICON_REGISTRY } from '../src/ui/icons.js';
 import { renderUsageVerdictsAndComparison } from '../src/ui/insights-view.js';
 import { humanizeSimpleVerdictSummary } from '../src/ui/simple-view.js';
@@ -19,6 +23,7 @@ import {
   splitTabularSpeed,
   updateSimpleGaugePlanMarker
 } from '../src/ui/telemetry-view.js';
+import { formatPtBrDecimal } from '../src/utils/formatters.js';
 import { METRIC_STATUS } from '../src/utils/validators.js';
 
 const ROOT_DIR = process.cwd();
@@ -83,6 +88,7 @@ function createDomNode(tag, id = '', namespace = null) {
     getAttribute(k) {
       return attrs.has(k) ? attrs.get(k) : null;
     },
+    addEventListener() {},
     appendChild(child) {
       this.children.push(child);
       return child;
@@ -369,4 +375,122 @@ test('ícones SVG inline via createElementNS (zero externo/innerHTML) e barras d
 
   const simpleCss = readUtf8('src', 'styles', 'simple-mode.css');
   assert.equal(/#[0-9a-fA-F]{3,8}|rgba?\(/.test(simpleCss), false);
+});
+
+test('Fase 4 (Achados #1, #2, #4): vírgula pt-BR no Avançado sem afetar JSON/CSV, rótulos compactos 360px e marcador SVG ocioso oculto', () => {
+  assert.equal(formatPtBrDecimal('353.7 Mbps'), '353,7 Mbps');
+  assert.equal(formatPtBrDecimal('—'), '—');
+  assert.equal(formatPtBrDecimal('N/D'), 'N/D');
+
+  const html = readUtf8('index.html');
+  assert.match(html, /id="currentSpeed">0,0</);
+
+  const selectMatch = html.match(/<select id="profileSelect"[^>]*>([\s\S]*?)<\/select>/i);
+  assert.ok(selectMatch);
+  const options = [...selectMatch[1].matchAll(/<option\s+[^>]*value="([^"]+)"[^>]*>([^<]+)<\/option>/gi)];
+  assert.deepEqual(
+    options.map((m) => m[1]),
+    ['light', 'standard', 'multigig', 'stability']
+  );
+  for (const [, , labelText] of options) {
+    assert.ok(labelText.trim().length <= 32, `Rótulo "${labelText}" deve caber em 360px`);
+  }
+
+  const customPlaceholderMatch = html.match(/id="customServerInput"[^>]*placeholder="([^"]+)"/i);
+  assert.ok(customPlaceholderMatch);
+  assert.ok(customPlaceholderMatch[1].length <= 30, 'Placeholder de #customServerInput deve ser compacto');
+
+  const prevDocument = globalThis.document;
+  const maxLabelEl = createDomNode('span', 'simpleGaugeMaxLabel');
+  const markerEl = createDomNode('circle', 'simpleGaugeTargetMarker', 'http://www.w3.org/2000/svg');
+  markerEl.classList.add('hidden');
+  const techSessionId = createDomNode('span', 'techSessionId');
+  const techMetricsBody = createDomNode('tbody', 'techMetricsBody');
+  const techContextGrid = createDomNode('div', 'techContextGrid');
+  const historyTableBody = createDomNode('tbody', 'historyTableBody');
+  const comparisonBox = createDomNode('div', 'comparisonBox');
+
+  const byId = new Map([
+    ['simpleGaugeMaxLabel', maxLabelEl],
+    ['simpleGaugeTargetMarker', markerEl],
+    ['techSessionId', techSessionId],
+    ['techMetricsBody', techMetricsBody],
+    ['techContextGrid', techContextGrid],
+    ['historyTableBody', historyTableBody],
+    ['comparisonBox', comparisonBox]
+  ]);
+
+  try {
+    globalThis.document = {
+      getElementById: (id) => byId.get(id) || null,
+      createElement: (tag) => createDomNode(tag),
+      createElementNS: (ns, tag) => createDomNode(tag, '', ns)
+    };
+
+    // Achado #4: oculto quando ocioso, visível em medição / conclusão
+    updateSimpleGaugePlanMarker(400, { isIdle: true });
+    assert.equal(maxLabelEl.textContent, '1,2 Gbps');
+    assert.equal(markerEl.classList.contains('hidden'), true, 'Marcador deve permanecer oculto em 0,0 Mbps');
+
+    updateSimpleGaugePlanMarker(400, { isIdle: false });
+    assert.equal(markerEl.classList.contains('hidden'), false, 'Marcador deve aparecer durante/após medição');
+
+    // Achado #1: UI Avançada com vírgula pt-BR vs JSON/CSV com ponto numérico padrão
+    const resultFixture = {
+      id: 'run-f4-ptbr',
+      timestamp: '2026-12-03T20:00:00Z',
+      incomplete: false,
+      durationMs: 12450,
+      measurementMode: 'commercial',
+      profile: { id: 'standard', label: 'Padrão' },
+      context: { linkType: 'ethernet', contractedMbps: 400, notes: '' },
+      metrics: {
+        download: { value: 353.7, status: METRIC_STATUS.MEASURED, unit: 'Mbps' },
+        upload: { value: 184.2, status: METRIC_STATUS.MEASURED, unit: 'Mbps' },
+        ping: { value: 12.4, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        jitter: { value: 1.8, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        downloadLatency: { value: 15.2, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        uploadLatency: { value: 17.6, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        downloadJitter: { value: 2.1, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        uploadJitter: { value: 2.4, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        downloadLatencyDelta: { value: 3, status: METRIC_STATUS.MEASURED, unit: 'ms' },
+        uploadLatencyDelta: { value: 5, status: METRIC_STATUS.MEASURED, unit: 'ms' }
+      },
+      stats: {
+        download: { count: 6, min: 340.5, p10: 341.2, p50: 348.9, mean: 350.1, p90: 353.7, p95: 358.2, max: 360.4, stdDev: 8, cv: 0.02 },
+        upload: { count: 6, min: 170.2, p10: 172.0, p50: 180.5, mean: 181.0, p90: 184.2, p95: 186.1, max: 188.3, stdDev: 6, cv: 0.03 },
+        unloadedLatency: { count: 8, min: 11.2, p10: 11.4, p50: 12.4, mean: 12.5, p90: 13.0, p95: 13.2, max: 13.5, stdDev: 0.8, cv: 0.06 }
+      },
+      transfer: { totalDownloadBytes: 25_400_000, totalUploadBytes: 12_200_000, totalBytes: 37_600_000 },
+      series: {
+        downloadPoints: [{ bps: 348.9e6, mbps: 348.9, elapsedMs: 1200 }, { bps: 353.7e6, mbps: 353.7, elapsedMs: 2000 }],
+        uploadPoints: [{ bps: 180.5e6, mbps: 180.5, elapsedMs: 1200 }, { bps: 184.2e6, mbps: 184.2, elapsedMs: 2000 }],
+        unloadedLatencyPoints: [{ index: 0, ms: 12.4 }],
+        downloadLatencyPoints: [{ index: 0, ms: 15.2 }],
+        uploadLatencyPoints: [{ index: 0, ms: 17.6 }]
+      }
+    };
+
+    renderTechnicalPanel(resultFixture);
+    const dlRowVal = techMetricsBody.children[0].children[1].textContent;
+    assert.equal(dlRowVal, '353,70 Mbps');
+    assert.match(techMetricsBody.children[0].children[3].textContent, /340,5 \/ 348,9 \/ 350,1/);
+
+    const diag = evaluateConnection(resultFixture);
+    const gaming = evaluateGamingReadiness(resultFixture);
+    const rec = toHistoryRecord(resultFixture, diag, gaming);
+    renderHistoryPanel({
+      state: { history: [rec], selectedForCompare: [] },
+      skipChart: true
+    });
+    assert.equal(historyTableBody.children[0].children[2].textContent, '353,7 Mbps');
+    assert.equal(historyTableBody.children[0].children[3].textContent, '184,2 Mbps');
+
+    const jsonOut = exportHistoryJson([rec]);
+    const csvOut = exportHistoryCsv([rec]);
+    assert.ok(jsonOut.includes('353.7'));
+    assert.ok(csvOut.includes('353.7'));
+  } finally {
+    globalThis.document = prevDocument;
+  }
 });
