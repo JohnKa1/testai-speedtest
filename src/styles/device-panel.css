@@ -321,6 +321,11 @@
   gap: var(--sp-4);
 }
 
+.device-result-panel:not(.hidden) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
 .device-result-header {
   display: flex;
   justify-content: space-between;

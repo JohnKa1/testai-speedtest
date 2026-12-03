@@ -269,6 +269,7 @@ function ensureDevicePanelLoaded() {
         const deviceService = new DeviceSpecsService();
         const devicePanel = createDevicePanelController({ deviceService, state });
         devicePanel.renderBrandCards();
+        deviceService.scheduleCatalogWarmup?.();
         devicePanelModule = { devicePanel, renderDeviceComparisonPanel };
         return devicePanelModule;
       })

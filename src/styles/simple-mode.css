@@ -1260,6 +1260,11 @@ body[data-ui-mode='simple'] .progress-wrap:not(.is-running) {
   background: var(--surface-1);
 }
 
+.disclosure-panel:not([open]) > .disclosure-body {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
 .disclosure-panel[open] > .disclosure-body {
   border-top-color: var(--tint-line);
 }
