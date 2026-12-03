@@ -450,12 +450,7 @@ function applyRuntimeBranding(
     if (serverEl.dataset) {
       serverEl.dataset.route = activeRoute;
     }
-    if (config.serverLabel && config.serverLabel !== DEFAULT_RUNTIME_CONFIG.serverLabel) {
-      serverEl.textContent = config.serverLabel;
-      serverEl.classList.remove('adv-only');
-    } else {
-      serverEl.textContent = config.serverLabel || DEFAULT_RUNTIME_CONFIG.serverLabel;
-    }
+    serverEl.textContent = config.serverLabel || DEFAULT_RUNTIME_CONFIG.serverLabel;
   }
 }
 
