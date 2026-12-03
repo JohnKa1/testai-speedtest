@@ -174,12 +174,12 @@ test('SEO Fase 2A: index.html possui title, description, canonical, OG, Twitter,
   assert.equal('review' in ld, false, 'JSON-LD não deve inventar reviews');
   assert.equal('author' in ld, false, 'JSON-LD não deve inventar autor');
 
-  // Sem placeholders vazios nos <h2> e mantendo exatamente 2 <details>
+  // Sem placeholders vazios nos <h2> e mantendo exatamente 4 <details> recolhidos por padrão
   assert.equal(/<h2[^>]*>\s*—\s*<\/h2>/.test(html), false, 'Não deve haver <h2> vazio com "—"');
-  assert.match(html, /<h2 id="simpleVerdictTitle">[^—<][^<]+<\/h2>/);
+  assert.match(html, /<h2[^>]*id="simpleVerdictTitle"[^>]*>[^—<][^<]+<\/h2>/);
   assert.match(html, /<h2 id="diagTitle">[^—<][^<]+<\/h2>/);
   assert.match(html, /<h2 id="gamingTitle">[^—<][^<]+<\/h2>/);
-  assert.equal((html.match(/<details\b/g) || []).length, 2);
+  assert.equal((html.match(/<details\b/g) || []).length, 4);
 
   // Imagem social PNG 1200x630 válida
   const ogBuf = fs.readFileSync(path.join(ROOT_DIR, 'public', 'og-cover.png'));
@@ -260,7 +260,7 @@ test('Separação comportamental de perfis: resolveDeployProfile e builds Vite r
     const pubRobots = fs.readFileSync(path.join(publicOut, 'robots.txt'), 'utf8');
     assert.ok(pubHtml.includes('rel="canonical"'));
     assert.ok(pubHtml.includes('application/ld+json'));
-    assert.equal((pubHtml.match(/<details\b/g) || []).length, 2);
+    assert.equal((pubHtml.match(/<details\b/g) || []).length, 4);
     assert.ok(pubHtml.includes('class="footer-nav"'));
     for (const slug of PUBLIC_SEO_PAGES) {
       assert.ok(pubHtml.includes(`href="/${slug}/"`), `Home pública deve linkar para /${slug}/`);
@@ -388,7 +388,7 @@ test('Separação comportamental de perfis: resolveDeployProfile e builds Vite r
     assert.equal(onHtml.includes('rel="canonical"'), false);
     assert.equal(onHtml.includes('application/ld+json'), false);
     assert.equal(onHtml.includes('footer-nav'), false);
-    assert.equal((onHtml.match(/<details\b/g) || []).length, 2);
+    assert.equal((onHtml.match(/<details\b/g) || []).length, 4);
     for (const slug of PUBLIC_SEO_PAGES) {
       assert.equal(onHtml.includes(slug), false, `Home On-Net não deve conter link para ${slug}`);
       assert.equal(

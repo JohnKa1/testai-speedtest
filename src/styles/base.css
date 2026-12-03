@@ -100,6 +100,10 @@ body[data-ui-mode='simple'] .adv-only {
   display: none !important;
 }
 
+body[data-ui-mode='advanced'] .simple-only {
+  display: none !important;
+}
+
 .app-shell {
   width: 100%;
   max-width: 960px;
@@ -107,11 +111,11 @@ body[data-ui-mode='simple'] .adv-only {
   padding: clamp(var(--sp-4), 2.5vw, var(--sp-6));
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
 }
 
 body[data-ui-mode='simple'] .app-shell {
-  max-width: 960px;
+  max-width: 680px;
 }
 
 body[data-ui-mode='advanced'] .app-shell {
@@ -121,7 +125,7 @@ body[data-ui-mode='advanced'] .app-shell {
 .container {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
 }
 
 /* ============================================================================
@@ -134,6 +138,33 @@ body[data-ui-mode='advanced'] .app-shell {
   gap: var(--sp-3);
   padding-bottom: var(--sp-4);
   border-bottom: 1px solid var(--line);
+}
+
+body[data-ui-mode='simple'] .topbar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+body[data-ui-mode='simple'] .topbar-right {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+body[data-ui-mode='simple'] .topbar h1 {
+  font-size: clamp(1.85rem, 5.4vw, 2.15rem);
+}
+
+body[data-ui-mode='simple'] .mode-btn {
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-4);
 }
 
 .brand-block {
@@ -411,6 +442,117 @@ body[data-ui-mode='advanced'] .app-shell {
   align-items: center;
   justify-content: flex-end;
   gap: var(--sp-2);
+}
+
+body[data-ui-mode='simple'] .route-status-bar {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: var(--sp-2);
+}
+
+body[data-ui-mode='simple'] .route-pill-cluster {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+body[data-ui-mode='simple'] .route-online-chip {
+  padding: 0;
+  min-height: 32px;
+  height: auto;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-weight: 500;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+body[data-ui-mode='simple'] .route-sep,
+body[data-ui-mode='simple'] .route-ping-sep {
+  color: var(--text-3);
+  font-size: var(--fs-label);
+  flex-shrink: 0;
+}
+
+body[data-ui-mode='simple'] .route-origin-badge {
+  padding: 4px 2px;
+  min-height: 32px;
+  min-width: 0;
+  gap: 6px;
+  border: none;
+  border-radius: var(--r-item);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+body[data-ui-mode='simple'] .route-origin-badge:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-1);
+}
+
+body[data-ui-mode='simple'] .route-origin-badge .route-origin-dot,
+body[data-ui-mode='simple'] .route-origin-badge .route-full-name,
+body[data-ui-mode='simple'] .route-origin-badge .route-chevron-icon {
+  display: none;
+}
+
+body[data-ui-mode='simple'] .route-short-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+
+body[data-ui-mode='simple'] .route-ping-chip {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+body[data-ui-mode='simple'] .ip-identity-badge {
+  display: none;
+}
+
+.route-details-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px var(--sp-1);
+  border: none;
+  border-radius: var(--r-item);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color var(--dur-fast) var(--ease-noc);
+}
+
+.route-details-trigger:hover {
+  color: var(--text-1);
+}
+
+.route-details-trigger[aria-expanded='true'] .route-details-chevron {
+  transform: rotate(180deg);
+}
+
+.route-details-chevron {
+  transition: transform var(--dur-fast) var(--ease-noc);
 }
 
 .route-origin-badge {

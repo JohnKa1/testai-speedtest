@@ -301,7 +301,7 @@ export function setSimpleStatTone(id, tone) {
   const el = document.getElementById(id);
   if (!el) return;
   el.classList.remove('tone-good', 'tone-warning', 'tone-danger', 'tone-info');
-  if (tone === 'warning' || tone === 'danger') {
+  if (tone === 'good' || tone === 'warning' || tone === 'danger' || tone === 'info') {
     el.classList.add(`tone-${tone}`);
   }
 }
@@ -401,18 +401,18 @@ export function resetTelemetryUI(profileLabel, thermometer = null) {
   );
 
   // Modo Simples
-  setText('simpleHeroEyebrow', 'INICIANDO TESTE');
+  setText('simpleHeroEyebrow', 'Iniciando teste');
   setText('simplePhaseLabel', 'Preparando');
   renderTabularSpeedValue('simpleCurrentSpeed', '0.0');
   setText('simplePlanRef', '');
   document.getElementById('simplePlanRef')?.classList.add('hidden');
-  setText('simpleDownloadVal', '—');
+  setText('simpleActionFeedback', '');
+  document.getElementById('simpleActionFeedback')?.classList.add('hidden');
   setText('simpleUploadVal', '—');
   setText('simplePingVal', '—');
   setText('simpleStabilityVal', '—');
-  setText('simpleStabilitySub', 'Sob uso intenso');
-  setText('simpleDownloadAvg', 'Pico: —');
-  setText('simpleUploadAvg', 'Pico: —');
+  setText('simpleStabilitySub', 'sob carga');
+  setText('simpleUploadAvg', 'Mbps');
   setText('simpleLiveHint', 'Iniciando sondagem com a borda mais próxima...');
   document.getElementById('simpleLiveHint')?.classList.remove('hidden');
   document.getElementById('simpleVerdictCard')?.classList.add('hidden');
@@ -514,6 +514,10 @@ export function setRunningControls(isRunning, { hasCompleted = false } = {}) {
   }
   if (active) {
     document.getElementById('serverSelectorPopover')?.classList?.add('hidden');
+    document.getElementById('serverSelectorPopover')?.classList?.remove('is-viewport-anchored');
+    document.getElementById('connectionDetailsPopover')?.classList?.add('hidden');
+    document.getElementById('routePopoverBackdrop')?.classList?.add('hidden');
+    document.getElementById('connectionDetailsTrigger')?.setAttribute?.('aria-expanded', 'false');
   }
 }
 
@@ -610,23 +614,52 @@ export function updateRouteOriginBadge(config, activeRoute = 'off-net-fallback',
     badgeEl.textContent = labelText;
   }
 
+  const shortNode = document.getElementById('routeShortName');
+  if (shortNode) {
+    let shortText;
+    if (isOnNet) {
+      const secondaryNodeLabel =
+        srv && srv.id !== 'local-on-net' ? srv.shortName || srv.name : '';
+      shortText = secondaryNodeLabel || ispLabel;
+    } else if (isCustom) {
+      shortText = srv?.shortName || srv?.name || 'Custom';
+    } else if (!isDefaultCf && srv?.shortName) {
+      shortText = srv.shortName;
+    } else {
+      shortText = 'Cloudflare';
+    }
+    shortNode.textContent = shortText;
+  }
+
   const pingChip = document.getElementById('routePingChip');
+  const pingSep = document.getElementById('routePingSep');
+  let pingSummary = '—';
   if (pingChip) {
     const pingMs = srv?.pingMs;
     const coloCode = options.colo || srv?.colo || null;
     if (typeof pingMs === 'number' && Number.isFinite(pingMs)) {
+      pingSummary = `${Math.round(pingMs)} ms`;
       pingChip.textContent = coloCode && isDefaultCf
         ? `${coloCode} · ${Math.round(pingMs)} ms`
-        : `${Math.round(pingMs)} ms`;
+        : pingSummary;
       pingChip.classList?.remove('hidden');
+      pingSep?.classList?.remove('hidden');
     } else if (coloCode && isDefaultCf) {
-      pingChip.textContent = String(coloCode);
+      pingSummary = String(coloCode);
+      pingChip.textContent = pingSummary;
       pingChip.classList?.remove('hidden');
+      pingSep?.classList?.remove('hidden');
     } else {
       pingChip.textContent = '';
       pingChip.classList?.add('hidden');
+      pingSep?.classList?.add('hidden');
     }
   }
+
+  setText('connDetailRoute', labelText);
+  setText('connDetailPing', pingSummary);
+  setText('connPopoverRoute', labelText);
+  setText('connPopoverPing', pingSummary);
 }
 
 export function updateProgressBar(percent, label) {

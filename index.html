@@ -78,9 +78,9 @@
         <div class="brand-block">
           <div class="brand-title-row">
             <h1>Test<span>Ai</span></h1>
-            <span class="badge-pro" id="modeBadge">DIAGNÓSTICO INTELIGENTE</span>
+            <span class="badge-pro adv-only" id="modeBadge">DIAGNÓSTICO INTELIGENTE</span>
           </div>
-          <p class="brand-subtitle" id="brandSubtitle">
+          <p class="brand-subtitle adv-only" id="brandSubtitle">
             Descubra sua velocidade real e o que sua internet faz com estabilidade
           </p>
         </div>
@@ -107,31 +107,7 @@
             </button>
           </div>
 
-          <div class="status-pills" aria-label="Status da conexão">
-            <span class="pill status-indicator" id="networkStatusPill">
-              <span class="status-dot online" id="networkDot"></span>
-              <span id="networkStatusText">Online</span>
-            </span>
-            <button type="button" class="pill pill-action-btn" id="installAppBtn">
-              <svg
-                class="ui-icon ui-icon-sm"
-                viewBox="0 0 24 24"
-                width="15"
-                height="15"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span class="btn-label">Instalar App</span>
-            </button>
+          <div class="status-pills adv-only" aria-label="Status da conexão">
             <span class="pill hidden" id="ispNamePill"></span>
             <span class="pill mono adv-only" id="serverInfo">Inicializando rota...</span>
           </div>
@@ -196,6 +172,11 @@
         <!-- BARRA DE PROGRESSO COMPARTILHADA + SELETOR DE ROTA/SERVIDOR & IP DO USUÁRIO -->
         <div class="route-status-bar" id="routeStatusBar">
           <div class="route-pill-cluster">
+            <span class="pill status-indicator route-online-chip" id="networkStatusPill">
+              <span class="status-dot online" id="networkDot"></span>
+              <span id="networkStatusText">Online</span>
+            </span>
+            <span class="route-sep simple-only" aria-hidden="true">·</span>
             <button
               type="button"
               class="route-origin-badge tone-warning"
@@ -208,7 +189,9 @@
               aria-label="Rota Externa Cloudflare. Clique para escolher ou detectar o servidor mais próximo."
             >
               <span class="route-origin-dot" aria-hidden="true"></span>
-              <span id="routeOriginText">Rota Externa • Cloudflare</span>
+              <span class="route-short-name simple-only" id="routeShortName">Cloudflare</span>
+              <span class="route-full-name" id="routeOriginText">Rota Externa • Cloudflare</span>
+              <span class="route-ping-sep simple-only hidden" id="routePingSep" aria-hidden="true">·</span>
               <span class="route-ping-chip mono hidden" id="routePingChip"></span>
               <svg
                 class="ui-icon ui-icon-sm route-chevron-icon"
@@ -258,6 +241,32 @@
               <span class="ip-verified-dot hidden" id="userIpDot" aria-hidden="true"></span>
             </button>
           </div>
+
+          <button
+            type="button"
+            class="route-details-trigger simple-only"
+            id="connectionDetailsTrigger"
+            aria-haspopup="dialog"
+            aria-controls="connectionDetailsPopover"
+            aria-expanded="false"
+          >
+            <span>Detalhes</span>
+            <svg
+              class="ui-icon ui-icon-sm route-details-chevron"
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
 
           <!-- POPOVER 1: SELETOR INTELIGENTE DE SERVIDORES -->
           <div
@@ -470,6 +479,70 @@
               </p>
             </div>
           </div>
+
+          <!-- POPOVER 3: RESUMO RÁPIDO DE DETALHES DA CONEXÃO (SEM ROLAGEM) -->
+          <div
+            class="route-popover details-popover hidden"
+            id="connectionDetailsPopover"
+            role="dialog"
+            aria-label="Detalhes da conexão"
+          >
+            <div class="route-popover-header">
+              <div class="route-popover-title-wrap">
+                <h2 class="route-popover-title">Detalhes da conexão</h2>
+                <p class="route-popover-subtitle">Rota, servidor e privacidade de IP</p>
+              </div>
+              <button
+                type="button"
+                class="route-close-btn"
+                id="closeConnectionDetailsPopoverBtn"
+                aria-label="Fechar detalhes da conexão"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="conn-details-grid">
+              <div class="conn-detail-row">
+                <span class="conn-detail-label">Rota e servidor</span>
+                <span class="conn-detail-value" id="connPopoverRoute">Rota Externa • Cloudflare</span>
+              </div>
+              <div class="conn-detail-row">
+                <span class="conn-detail-label">Latência estimada</span>
+                <span class="conn-detail-value mono" id="connPopoverPing">—</span>
+              </div>
+              <div class="conn-detail-row">
+                <span class="conn-detail-label">Identidade IP</span>
+                <span class="conn-detail-value mono" id="connPopoverIp">Detectando...</span>
+              </div>
+            </div>
+
+            <div class="conn-details-actions">
+              <button type="button" class="btn-secondary" id="openServerFromPopoverBtn">
+                Trocar servidor
+              </button>
+              <button type="button" class="btn-secondary" id="openIpFromPopoverBtn">
+                Privacidade de IP
+              </button>
+            </div>
+          </div>
+
+          <div class="route-popover-backdrop hidden" id="routePopoverBackdrop" aria-hidden="true"></div>
         </div>
 
         <section
@@ -491,14 +564,16 @@
         <!-- BANNER DE ALERTAS -->
         <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite"></div>
 
+        <div class="workspace-grid">
         <!-- ================================================================
              EXPERIÊNCIA 1: MODO SIMPLES (PADRÃO PARA USUÁRIO FINAL)
         ================================================================ -->
         <section id="simpleExperience" class="simple-experience">
+          <div class="simple-primary-column">
           <div class="card glass simple-hero-card">
             <div class="simple-hero-top">
-              <span class="eyebrow" id="simpleHeroEyebrow">VELOCIDADE ATUAL</span>
-              <span class="phase-badge" id="simplePhaseLabel">Aguardando</span>
+              <span class="eyebrow" id="simpleHeroEyebrow">Velocidade de download</span>
+              <span class="phase-badge simple-phase-pill" id="simplePhaseLabel">Aguardando</span>
             </div>
 
             <div class="simple-speed-readout">
@@ -589,6 +664,25 @@
               </div>
             </div>
 
+            <p class="simple-live-hint" id="simpleLiveHint">
+              Toque abaixo para medir download, upload, ping e estabilidade real.
+            </p>
+
+            <!-- VEREDITO HUMANO INTEGRADO AO CARD PRINCIPAL -->
+            <article class="simple-verdict-card hidden" id="simpleVerdictCard" aria-live="polite">
+              <div class="simple-verdict-head">
+                <span class="simple-verdict-dot" id="simpleVerdictDot" aria-hidden="true"></span>
+                <span class="diag-badge sr-only" id="simpleVerdictBadge">RESULTADO</span>
+                <h2 class="simple-verdict-title" id="simpleVerdictTitle">Conexão saudável</h2>
+              </div>
+              <p class="simple-verdict-summary" id="simpleVerdictSummary">—</p>
+              <button type="button" class="simple-verdict-tech-link" id="openAdvancedFromSimpleBtn">
+                Ver análise técnica
+              </button>
+            </article>
+
+            <p class="simple-plan-ref hidden" id="simplePlanRef" aria-live="polite"></p>
+
             <div class="simple-primary-action" id="simplePrimaryAction">
               <button type="button" id="startBtnSimple" class="btn-primary btn-hero">
                 <svg
@@ -626,195 +720,243 @@
                 </svg>
                 <span class="btn-label">Cancelar</span>
               </button>
-            </div>
-
-            <p class="simple-live-hint" id="simpleLiveHint">
-              Toque no botão acima para medir download, upload, ping e estabilidade real.
-            </p>
-            <p class="simple-plan-ref hidden" id="simplePlanRef" aria-live="polite"></p>
-
-            <!-- RESUMO SIMPLIFICADO DE 4 INDICADORES -->
-            <div class="simple-summary-grid">
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Velocidade real de download medida na sua conexão; o pico aparece abaixo como referência máxima atingida."
+              <div class="simple-secondary-actions hidden" id="simpleSecondaryActions">
+                <button
+                  type="button"
+                  id="shareResultBtn" class="btn-secondary hidden"
+                  aria-label="Compartilhar resultado"
+                  title="Compartilhar resultado"
                 >
-                  Download
-                </span>
-                <span class="simple-stat-value mono" id="simpleDownloadVal">—</span>
-                <span class="simple-stat-sub" id="simpleDownloadAvg">Pico: —</span>
-              </div>
-
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Velocidade real de envio (upload) medida na sua conexão; o pico aparece abaixo como referência máxima atingida."
+                  <svg
+                    class="ui-icon"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                    <polyline points="16 6 12 2 8 6" />
+                    <line x1="12" y1="2" x2="12" y2="15" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  id="copySummaryBtn"
+                  class="btn-secondary hidden"
+                  aria-label="Copiar resumo"
+                  title="Copiar resumo"
                 >
-                  Upload
-                </span>
-                <span class="simple-stat-value mono" id="simpleUploadVal">—</span>
-                <span class="simple-stat-sub" id="simpleUploadAvg">Pico: —</span>
-              </div>
-
-              <div class="simple-stat is-empty">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Tempo de resposta da rede sem tráfego concorrente (quanto menor, melhor)."
-                >
-                  Ping
-                </span>
-                <span class="simple-stat-value mono" id="simplePingVal">—</span>
-                <span class="simple-stat-sub">ms em repouso</span>
-              </div>
-
-              <div class="simple-stat is-empty" id="simpleStabilityCard">
-                <span
-                  class="simple-stat-label"
-                  tabindex="0"
-                  data-tip="Avalia variação de atraso sob uso intenso e jitter (bufferbloat)."
-                >
-                  Estabilidade
-                </span>
-                <span class="simple-stat-value" id="simpleStabilityVal">—</span>
-                <span class="simple-stat-sub" id="simpleStabilitySub">Sob uso intenso</span>
-                <span class="simple-stability-hint hidden" id="simpleStabilityHint">Toque para entender</span>
-                <div class="simple-stability-detail hidden" id="simpleStabilityDetail"></div>
+                  <svg
+                    class="ui-icon"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                </button>
               </div>
             </div>
 
-            <div class="simple-secondary-actions" id="simpleSecondaryActions">
-              <button type="button" id="shareResultBtn" class="btn-secondary hidden">
-                <svg
-                  class="ui-icon"
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
-                  <path
-                    d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"
-                  />
-                </svg>
-                <span class="btn-label">Compartilhar no WhatsApp</span>
-              </button>
-              <button type="button" id="copySummaryBtn" class="btn-secondary hidden">
-                <svg
-                  class="ui-icon"
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-                <span class="btn-label">Copiar Resumo</span>
-              </button>
-            </div>
-
-            <div class="simple-plan-bar">
-              <label class="simple-plan-label" for="simpleContractedInput">
-                Plano contratado (opcional)
-              </label>
-              <div class="simple-plan-input-wrap">
-                <input
-                  type="number"
-                  id="simpleContractedInput"
-                  class="control-input simple-plan-input"
-                  min="1"
-                  max="100000"
-                  step="1"
-                  inputmode="numeric"
-                  placeholder="Ex.: 400"
-                  aria-label="Plano contratado em Mbps (opcional)"
-                />
-                <span class="simple-plan-unit mono">Mbps</span>
-              </div>
-            </div>
+            <p
+              class="simple-action-feedback hidden"
+              id="simpleActionFeedback"
+              role="status"
+              aria-live="polite"
+            ></p>
           </div>
 
-          <!-- VEREDITO SIMPLIFICADO PÓS-TESTE -->
-          <article class="card surface-level-2 simple-verdict-card hidden" id="simpleVerdictCard">
-            <div class="diag-top-row">
-              <div>
-                <span class="diag-badge" id="simpleVerdictBadge">RESULTADO</span>
-                <h2 id="simpleVerdictTitle">Resultado do diagnóstico da conexão</h2>
-              </div>
-              <button type="button" class="btn-secondary" id="openAdvancedFromSimpleBtn">
-                Ver análise técnica
-              </button>
+          <!-- GRADE COMPACTA DE 3 MÉTRICAS ESSENCIAIS (FORA DO CARD PRINCIPAL) -->
+          <div class="simple-summary-grid">
+            <div class="simple-stat is-empty">
+              <span
+                class="simple-stat-label"
+                tabindex="0"
+                data-tip="Velocidade real de envio (upload) medida na sua conexão."
+              >
+                Upload
+              </span>
+              <span class="simple-stat-value mono" id="simpleUploadVal">—</span>
+              <span class="simple-stat-sub" id="simpleUploadAvg">Mbps</span>
             </div>
-            <p class="diag-summary" id="simpleVerdictSummary">—</p>
-          </article>
 
-          <!-- SELOS DE USO REAL E COMPARATIVO -->
+            <div class="simple-stat is-empty">
+              <span
+                class="simple-stat-label"
+                tabindex="0"
+                data-tip="Tempo de resposta da rede sem tráfego concorrente (quanto menor, melhor)."
+              >
+                Ping
+              </span>
+              <span class="simple-stat-value mono" id="simplePingVal">—</span>
+              <span class="simple-stat-sub">ms</span>
+            </div>
+
+            <div class="simple-stat is-empty" id="simpleStabilityCard">
+              <span
+                class="simple-stat-label"
+                tabindex="0"
+                data-tip="Avalia variação de atraso sob uso intenso e jitter (bufferbloat)."
+              >
+                Estabilidade
+              </span>
+              <span class="simple-stat-value" id="simpleStabilityVal">—</span>
+              <span class="simple-stat-sub" id="simpleStabilitySub">sob carga</span>
+              <span class="simple-stability-hint hidden" id="simpleStabilityHint">Entender</span>
+              <div class="simple-stability-detail hidden" id="simpleStabilityDetail"></div>
+            </div>
+          </div>
+          </div>
+
+          <div class="simple-secondary-column">
+          <!-- SEGUNDA DOBRA: PRONTO PARA O SEU DIA A DIA? -->
           <section
-            class="card surface-level-2 usage-verdict-section hidden"
+            class="usage-verdict-section"
             id="usageVerdictSection"
             aria-label="Selos práticos de uso e comparativo"
           >
             <div class="section-heading">
               <h2>Pronto para o seu dia a dia?</h2>
-              <p class="card-hint">
-                Avaliação objetiva para Jogos FPS, Videochamadas e Streaming 4K
-              </p>
             </div>
-            <div class="usage-verdict-grid" id="usageVerdictGrid"></div>
+            <div class="usage-verdict-shell">
+              <p class="usage-verdict-empty" id="usageVerdictEmpty">
+                Faça um teste para avaliar Jogos FPS, Videochamadas e Streaming 4K.
+              </p>
+              <div class="usage-verdict-grid" id="usageVerdictGrid"></div>
+            </div>
             <div class="comparison-delta-bar" id="comparisonDeltaBar"></div>
           </section>
 
-          <!-- HISTÓRICO RECENTE COMPARATIVO (ATÉ 10 TESTES — NÍVEL 3 RECOLHÍVEL) -->
-          <details class="disclosure-panel" id="recentHistoryDisclosure">
-            <summary class="disclosure-summary">
-              <span class="disclosure-summary-main">
-                <span class="disclosure-title">Histórico da sessão</span>
-                <span class="disclosure-subtitle">Até 10 testes mantidos apenas em memória durante esta sessão</span>
-              </span>
-              <span class="disclosure-badge mono" id="recentHistoryCountBadge">0 testes</span>
-            </summary>
-            <div class="disclosure-body">
-              <section
-                class="recent-history-section"
-                id="recentHistorySection"
-                aria-label="Histórico recente de testes"
-              >
-                <div class="recent-history-header">
-                  <div class="recent-history-actions">
-                    <button type="button" class="btn-secondary" id="recentExportCsvBtn" disabled>
-                      Exportar CSV
-                    </button>
-                    <button type="button" class="btn-secondary" id="recentExportJsonBtn" disabled>
-                      Exportar JSON
-                    </button>
-                    <button type="button" class="btn-secondary" id="recentClearHistoryBtn" disabled>
-                      Limpar
-                    </button>
+          <!-- PLANO CONTRATADO OPCIONAL (FORA DA PRIMEIRA DOBRA) -->
+          <div class="simple-plan-bar">
+            <label class="simple-plan-label" for="simpleContractedInput">
+              Plano contratado (opcional)
+            </label>
+            <div class="simple-plan-input-wrap">
+              <input
+                type="number"
+                id="simpleContractedInput"
+                class="control-input simple-plan-input"
+                min="1"
+                max="100000"
+                step="1"
+                inputmode="numeric"
+                placeholder="Ex.: 400"
+                aria-label="Plano contratado em Mbps (opcional)"
+              />
+              <span class="simple-plan-unit mono">Mbps</span>
+            </div>
+          </div>
+
+          <!-- ACORDEÕES RECOLHIDOS POR PADRÃO (PROGRESSIVE DISCLOSURE) -->
+          <div class="simple-disclosures-stack">
+            <details class="disclosure-panel" id="moreUsesDisclosure">
+              <summary class="disclosure-summary">
+                <span class="disclosure-summary-main">
+                  <span class="disclosure-title">Ver mais usos</span>
+                  <span class="disclosure-subtitle">Streaming, downloads, jogos e casa conectada</span>
+                </span>
+              </summary>
+              <div class="disclosure-body">
+                <p class="empty-state-text" id="moreUsesEmpty">
+                  Conclua um teste para ver o desempenho estimado em streaming, downloads, jogos e casa conectada.
+                </p>
+                <div class="capabilities-grid hidden" id="capabilitiesGrid"></div>
+              </div>
+            </details>
+
+            <details class="disclosure-panel" id="connectionDetailsDisclosure">
+              <summary class="disclosure-summary">
+                <span class="disclosure-summary-main">
+                  <span class="disclosure-title">Detalhes da conexão</span>
+                  <span class="disclosure-subtitle">Rota, servidor e IP</span>
+                </span>
+              </summary>
+              <div class="disclosure-body">
+                <div class="conn-details-grid">
+                  <div class="conn-detail-row">
+                    <span class="conn-detail-label">Rota e servidor</span>
+                    <span class="conn-detail-value" id="connDetailRoute">Rota Externa • Cloudflare</span>
+                  </div>
+                  <div class="conn-detail-row">
+                    <span class="conn-detail-label">Latência estimada</span>
+                    <span class="conn-detail-value mono" id="connDetailPing">—</span>
+                  </div>
+                  <div class="conn-detail-row">
+                    <span class="conn-detail-label">Identidade IP</span>
+                    <span class="conn-detail-value mono" id="connDetailIp">Detectando...</span>
                   </div>
                 </div>
-                <p class="empty-state-text" id="recentHistoryEmpty">
-                  Nenhum teste nesta sessão ainda. Resultados não são gravados após fechar ou recarregar.
-                </p>
-                <ul class="recent-history-list" id="recentHistoryList"></ul>
-              </section>
-            </div>
-          </details>
+                <div class="conn-details-actions">
+                  <button
+                    type="button"
+                    class="btn-secondary"
+                    id="openServerSelectorFromDetailsBtn"
+                  >
+                    Trocar servidor
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-secondary"
+                    id="openIpPrivacyFromDetailsBtn"
+                  >
+                    Privacidade de IP
+                  </button>
+                </div>
+              </div>
+            </details>
+
+            <!-- HISTÓRICO RECENTE COMPARATIVO (ATÉ 10 TESTES EM RAM — NÍVEL 3 RECOLHÍVEL) -->
+            <details class="disclosure-panel simple-only" id="recentHistoryDisclosure">
+              <summary class="disclosure-summary">
+                <span class="disclosure-summary-main">
+                  <span class="disclosure-title">Histórico recente</span>
+                  <span class="disclosure-subtitle">Seus últimos testes</span>
+                </span>
+                <span class="disclosure-badge mono" id="recentHistoryCountBadge">0 testes</span>
+              </summary>
+              <div class="disclosure-body">
+                <section
+                  class="recent-history-section"
+                  id="recentHistorySection"
+                  aria-label="Histórico recente de testes"
+                >
+                  <div class="recent-history-header">
+                    <div class="recent-history-actions">
+                      <button type="button" class="btn-secondary" id="recentExportCsvBtn" disabled>
+                        Exportar CSV
+                      </button>
+                      <button type="button" class="btn-secondary" id="recentExportJsonBtn" disabled>
+                        Exportar JSON
+                      </button>
+                      <button type="button" class="btn-secondary" id="recentClearHistoryBtn" disabled>
+                        Limpar
+                      </button>
+                    </div>
+                  </div>
+                  <p class="empty-state-text" id="recentHistoryEmpty">
+                    Nenhum teste nesta sessão ainda. Resultados permanecem apenas em memória e não são gravados após fechar ou recarregar.
+                  </p>
+                  <ul class="recent-history-list" id="recentHistoryList"></ul>
+                </section>
+              </div>
+            </details>
+          </div>
+          </div>
         </section>
 
         <!-- ================================================================
@@ -1249,13 +1391,14 @@
         </section>
 
         <!-- ================================================================
-             MÓDULO COMPARTILHADO: CONSULTE SEU DISPOSITIVO (NÍVEL 3 RECOLHÍVEL)
+             MÓDULOS UTILITÁRIOS RECOLHÍVEIS (GRADE 2 COLUNAS NO DESKTOP)
         ================================================================ -->
+        <div class="shared-disclosures-grid">
         <details class="disclosure-panel disclosure-device" id="deviceLookupDisclosure">
           <summary class="disclosure-summary">
             <span class="disclosure-summary-main">
               <span class="disclosure-title">Consulte seu dispositivo</span>
-              <span class="disclosure-subtitle">Descubra o limite de Wi-Fi do seu aparelho</span>
+              <span class="disclosure-subtitle">Veja o que o seu celular aguenta</span>
             </span>
           </summary>
           <div class="disclosure-body">
@@ -1335,6 +1478,14 @@
             </section>
           </div>
         </details>
+        </div>
+        </div>
+
+        <div class="simple-install-wrap simple-only">
+          <button type="button" class="footer-install-link" id="installAppBtn">
+            Instalar app no celular
+          </button>
+        </div>
       </main>
 
       <footer class="app-footer" aria-label="Rodapé do TestAi">

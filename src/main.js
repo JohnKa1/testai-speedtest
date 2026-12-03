@@ -56,6 +56,7 @@ import { setupLookingGlassPanel } from './ui/looking-glass-view.js';
 import { evaluateConnection } from './diagnostics/connection-diagnostics.js';
 import { evaluateGamingReadiness } from './diagnostics/gaming-analyzer.js';
 import {
+  evaluatePracticalCapabilities,
   evaluateSimpleStability,
   getLiveCapabilityMilestone
 } from './diagnostics/capability-advisor.js';
@@ -86,14 +87,13 @@ import {
   formatCoherentDeltaMs,
   formatDuration,
   formatLatency,
-  formatMetricWithUnit,
   formatSpeed,
   getCanonicalSpeedMeta,
   resolvePrimaryAndPeakSpeed,
   setText
 } from './utils/formatters.js';
 import { isNonNegativeNumber, METRIC_STATUS } from './utils/validators.js';
-import { setButtonIconAndLabel } from './ui/icons.js';
+import { setIconButton } from './ui/icons.js';
 import {
   PHASE_LABELS,
   computeSmoothedTarget,
@@ -120,7 +120,9 @@ import {
   updateSimpleGaugePlanMarker
 } from './ui/telemetry-view.js';
 import {
+  renderPracticalCapabilitiesPanel,
   renderSimpleVerdict,
+  resetPracticalCapabilitiesPanel,
   setupSimpleStabilityCardInteraction,
   updateSimpleStabilityCardUI
 } from './ui/simple-view.js';
@@ -366,16 +368,42 @@ function clearCopySummaryTimer() {
   }
 }
 
+function clearSimpleActionFeedback() {
+  const feedbackEl = document.getElementById('simpleActionFeedback');
+  if (!feedbackEl) return;
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'simple-action-feedback hidden';
+}
+
+/**
+ * Exibe feedback discreto abaixo da barra de ações do Modo Simples sem alterar
+ * a largura fixa (48x48px) dos botões compactos de compartilhar/copiar.
+ *
+ * @param {string} message
+ * @param {'good' | 'warning' | 'info'} [tone]
+ */
+function showSimpleActionFeedback(message, tone = 'info') {
+  const feedbackEl = document.getElementById('simpleActionFeedback');
+  if (!feedbackEl) return;
+  feedbackEl.textContent = message;
+  feedbackEl.className = `simple-action-feedback tone-${tone}`;
+}
+
 function setShareButtonVisible(visible) {
   clearShareFeedbackTimer();
   clearCopySummaryTimer();
+  clearSimpleActionFeedback();
+  const secondaryWrap = document.getElementById('simpleSecondaryActions');
+  if (secondaryWrap) {
+    secondaryWrap.classList.toggle('hidden', !visible);
+  }
   const shareBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('shareResultBtn')
   );
   if (shareBtn) {
     shareBtn.classList.toggle('hidden', !visible);
     shareBtn.disabled = !visible;
-    setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
+    setIconButton(shareBtn, 'shareOut', 'Compartilhar resultado');
   }
   const copyBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('copySummaryBtn')
@@ -383,7 +411,7 @@ function setShareButtonVisible(visible) {
   if (copyBtn) {
     copyBtn.classList.toggle('hidden', !visible);
     copyBtn.disabled = !visible;
-    setButtonIconAndLabel(copyBtn, 'copy', 'Copiar Resumo');
+    setIconButton(copyBtn, 'copy', 'Copiar resumo');
   }
 }
 
@@ -741,6 +769,7 @@ const speedTestService = new SpeedTestService({
     state.backgroundedDuringRun = false;
     resetTelemetryUI(profile.label);
     resetDiagnosticsAndTechnicalUI();
+    resetPracticalCapabilitiesPanel();
     updateSimpleStabilityCardUI(null, null);
     setRunningControls(true, { hasCompleted: state.hasCompletedTest });
     setShareButtonVisible(false);
@@ -774,6 +803,7 @@ const speedTestService = new SpeedTestService({
     setRunningControls(false, { hasCompleted: state.hasCompletedTest });
     setShareButtonVisible(false);
     resetUsageVerdictsUI();
+    resetPracticalCapabilitiesPanel();
     updateSimpleStabilityCardUI(null, null);
     setAllTelemetryEmpty(false);
     updateSimpleGauge(0, 'idle', resolveGaugeScaleMax(state.contractedMbps));
@@ -816,6 +846,7 @@ const speedTestService = new SpeedTestService({
     } else {
       setShareButtonVisible(false);
       resetUsageVerdictsUI();
+      resetPracticalCapabilitiesPanel();
       setAllTelemetryEmpty(false);
       updateSimpleGauge(0, 'danger', resolveGaugeScaleMax(state.contractedMbps));
     }
@@ -852,24 +883,19 @@ function applyLiveTelemetryUpdate(payload) {
 
   if (phase === 'download') {
     setText('liveMetricTitle', 'DOWNLOAD EM TEMPO REAL');
-    setText('simpleHeroEyebrow', 'DOWNLOAD EM TEMPO REAL');
+    setText('simpleHeroEyebrow', 'Velocidade de download');
     const target = computeSmoothedTarget(snapshot.series.downloadPoints);
     if (isNonNegativeNumber(target)) {
       state.targetSpeedMbps = target;
       setText('simpleLiveHint', getLiveCapabilityMilestone(target, 'download'));
     }
-    if (isNonNegativeNumber(avgDownloadMbps)) {
-      setContainerEmpty('simpleDownloadVal', false);
-      setText('simpleDownloadVal', `${avgDownloadMbps.toFixed(1)} Mbps`);
-    }
     if (isNonNegativeNumber(peakDownloadMbps)) {
       setContainerEmpty('avgSpeed', false);
       setText('avgSpeed', peakDownloadMbps.toFixed(1));
-      setText('simpleDownloadAvg', `Pico: ${peakDownloadMbps.toFixed(1)} Mbps`);
     }
   } else if (phase === 'upload') {
     setText('liveMetricTitle', 'UPLOAD EM TEMPO REAL');
-    setText('simpleHeroEyebrow', 'UPLOAD EM TEMPO REAL');
+    setText('simpleHeroEyebrow', 'Velocidade de upload');
     const target = computeSmoothedTarget(snapshot.series.uploadPoints);
     if (isNonNegativeNumber(target)) {
       state.targetSpeedMbps = target;
@@ -880,17 +906,17 @@ function applyLiveTelemetryUpdate(payload) {
       setContainerEmpty('uploadValue', false);
       setContainerEmpty('simpleUploadVal', false);
       setText('uploadValue', avgUpStr);
-      setText('simpleUploadVal', `${avgUpStr} Mbps`);
+      setText('simpleUploadVal', avgUpStr.replace('.', ','));
     }
     if (isNonNegativeNumber(peakUploadMbps)) {
       setContainerEmpty('avgSpeed', false);
       setText('avgSpeed', peakUploadMbps.toFixed(1));
-      setText('simpleUploadAvg', `Pico: ${peakUploadMbps.toFixed(1)} Mbps`);
+      setText('simpleUploadAvg', 'Mbps');
       setText('uploadPeakMeta', `Mbps · Pico ${peakUploadMbps.toFixed(1)}`);
     }
   } else {
     setText('liveMetricTitle', 'SONDAGEM DE LATÊNCIA');
-    setText('simpleHeroEyebrow', 'SONDAGEM DE LATÊNCIA');
+    setText('simpleHeroEyebrow', 'Medindo latência');
     setText('simpleLiveHint', getLiveCapabilityMilestone(0, 'latency'));
   }
 
@@ -900,23 +926,19 @@ function applyLiveTelemetryUpdate(payload) {
   );
 
   const m = snapshot.metrics;
-  if (!isNonNegativeNumber(avgDownloadMbps) && m.download.status === METRIC_STATUS.MEASURED) {
-    setContainerEmpty('simpleDownloadVal', false);
-    setText('simpleDownloadVal', `${formatSpeed(m.download.value)} Mbps`);
-  }
   if (!isNonNegativeNumber(avgUploadMbps) && m.upload.status === METRIC_STATUS.MEASURED) {
     const upFormatted = formatSpeed(m.upload.value);
     setContainerEmpty('uploadValue', false);
     setContainerEmpty('simpleUploadVal', false);
     setText('uploadValue', upFormatted);
-    setText('simpleUploadVal', `${upFormatted} Mbps`);
+    setText('simpleUploadVal', upFormatted.replace('.', ','));
   }
   if (m.ping.status === METRIC_STATUS.MEASURED) {
     const pingFormatted = formatLatency(m.ping.value);
     setContainerEmpty('pingValue', false);
     setContainerEmpty('simplePingVal', false);
     setText('pingValue', pingFormatted);
-    setText('simplePingVal', `${pingFormatted} ms`);
+    setText('simplePingVal', pingFormatted);
   }
   if (m.jitter.status === METRIC_STATUS.MEASURED) {
     setContainerEmpty('jitterValue', false);
@@ -979,26 +1001,36 @@ function handleCompletedResult(result, isPartial = false) {
   const pingFinal = formatLatency(m.ping.value, 0, m.ping.status);
 
   // Atualiza Modo Simples (linguagem humana sem jargão estatístico P90/P50)
-  setText('simpleHeroEyebrow', 'Velocidade de Download');
+  setText('simpleHeroEyebrow', 'Velocidade de download');
   setText('simplePhaseLabel', isPartial ? 'Teste parcial' : PHASE_LABELS.completed);
   renderTabularSpeedValue('simpleCurrentSpeed', dlFinal);
   setUnitVisible('simpleSpeedUnit', dlMeasured);
-  setText('simpleDownloadVal', formatMetricWithUnit(dlInfo.primary, 'Mbps', 1, dlInfo.status));
-  setText('simpleUploadVal', formatMetricWithUnit(ulInfo.primary, 'Mbps', 1, ulInfo.status));
-  setText('simplePingVal', formatMetricWithUnit(m.ping.value, 'ms', 0, m.ping.status));
-  setText(
-    'simpleDownloadAvg',
-    isNonNegativeNumber(dlInfo.peak) ? `Pico: ${dlInfo.peak.toFixed(1)} Mbps` : 'Pico: —'
-  );
-  setText(
-    'simpleUploadAvg',
-    isNonNegativeNumber(ulInfo.peak) ? `Pico: ${ulInfo.peak.toFixed(1)} Mbps` : 'Pico: —'
-  );
 
-  setSimpleStatTone(
-    'simpleDownloadVal',
-    m.download.status === METRIC_STATUS.FAILED ? 'danger' : 'neutral'
-  );
+  const ulSimpleText =
+    ulInfo.status === METRIC_STATUS.MEASURED && isNonNegativeNumber(ulInfo.primary)
+      ? ulInfo.primary.toFixed(1).replace('.', ',')
+      : ulInfo.status === METRIC_STATUS.FAILED
+        ? 'Indisp.'
+        : '—';
+  const pingSimpleText =
+    m.ping.status === METRIC_STATUS.MEASURED && isNonNegativeNumber(m.ping.value)
+      ? Math.round(m.ping.value).toString()
+      : m.ping.status === METRIC_STATUS.FAILED
+        ? 'Indisp.'
+        : '—';
+
+  setText('simpleUploadVal', ulSimpleText);
+  setText('simplePingVal', pingSimpleText);
+  setText('simpleUploadAvg', 'Mbps');
+  const uploadAvgEl = document.getElementById('simpleUploadAvg');
+  if (uploadAvgEl) {
+    if (isNonNegativeNumber(ulInfo.peak)) {
+      uploadAvgEl.title = `Pico observado: ${ulInfo.peak.toFixed(1).replace('.', ',')} Mbps`;
+    } else {
+      uploadAvgEl.removeAttribute('title');
+    }
+  }
+
   setSimpleStatTone(
     'simpleUploadVal',
     m.upload.status === METRIC_STATUS.FAILED ? 'danger' : 'neutral'
@@ -1128,6 +1160,7 @@ function handleCompletedResult(result, isPartial = false) {
   const comparisonDelta = computeComparisonDelta(currentEntry, previousEntry);
   const usageVerdicts = evaluateUsageProfiles(result);
   renderUsageVerdictsAndComparison(usageVerdicts, comparisonDelta);
+  renderPracticalCapabilitiesPanel(evaluatePracticalCapabilities(result));
   renderRecentHistoryPanel(state.recentHistory);
 
   revealDynamicResultSection('simpleVerdictCard');
@@ -1344,8 +1377,10 @@ function initApp() {
   shareBtn?.addEventListener('click', async () => {
     if (!state.lastResult || shareBtn.disabled) return;
     clearShareFeedbackTimer();
+    clearCopySummaryTimer();
     shareBtn.disabled = true;
-    setButtonIconAndLabel(shareBtn, 'whatsapp', 'Gerando card...');
+    setIconButton(shareBtn, 'radar', 'Gerando card de resultado');
+    showSimpleActionFeedback('Gerando card de resultado...', 'info');
 
     let status = 'error';
     try {
@@ -1354,14 +1389,18 @@ function initApp() {
       const outcome = await shareTestResult(exportResult, exportConfig);
       status = outcome.status;
       if (status === 'shared') {
-        setButtonIconAndLabel(shareBtn, 'check', 'Compartilhado!');
+        setIconButton(shareBtn, 'check', 'Resultado compartilhado');
+        showSimpleActionFeedback('Resultado compartilhado!', 'good');
       } else if (status === 'downloaded') {
-        setButtonIconAndLabel(shareBtn, 'check', 'Card pronto pro WhatsApp!');
+        setIconButton(shareBtn, 'check', 'Card pronto para compartilhar');
+        showSimpleActionFeedback('Card salvo para compartilhar!', 'good');
       } else {
-        setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
+        setIconButton(shareBtn, 'shareOut', 'Compartilhar resultado');
+        clearSimpleActionFeedback();
       }
     } catch {
-      setButtonIconAndLabel(shareBtn, 'whatsapp', 'Erro ao gerar card');
+      setIconButton(shareBtn, 'shareOut', 'Erro ao gerar card');
+      showSimpleActionFeedback('Não foi possível gerar o card.', 'warning');
     }
 
     if (status === 'cancelled') {
@@ -1372,7 +1411,8 @@ function initApp() {
     shareFeedbackTimerId = setTimeout(() => {
       shareFeedbackTimerId = null;
       if (speedTestService.isRunning()) return;
-      setButtonIconAndLabel(shareBtn, 'whatsapp', 'Compartilhar no WhatsApp');
+      setIconButton(shareBtn, 'shareOut', 'Compartilhar resultado');
+      clearSimpleActionFeedback();
       shareBtn.disabled = false;
     }, 2200);
   });
@@ -1383,6 +1423,7 @@ function initApp() {
   copySummaryBtn?.addEventListener('click', async () => {
     if (!state.lastResult || copySummaryBtn.disabled) return;
     clearCopySummaryTimer();
+    clearShareFeedbackTimer();
     copySummaryBtn.disabled = true;
 
     let copied = false;
@@ -1394,19 +1435,38 @@ function initApp() {
     } catch {
       copied = false;
     }
-    setButtonIconAndLabel(
+    setIconButton(
       copySummaryBtn,
       copied ? 'check' : 'copy',
-      copied ? 'Resumo copiado!' : 'Erro ao copiar'
+      copied ? 'Resumo copiado' : 'Erro ao copiar resumo'
+    );
+    showSimpleActionFeedback(
+      copied ? 'Resumo copiado!' : 'Não foi possível copiar o resumo.',
+      copied ? 'good' : 'warning'
     );
 
     copySummaryTimerId = setTimeout(() => {
       copySummaryTimerId = null;
       if (speedTestService.isRunning()) return;
-      setButtonIconAndLabel(copySummaryBtn, 'copy', 'Copiar Resumo');
+      setIconButton(copySummaryBtn, 'copy', 'Copiar resumo');
+      clearSimpleActionFeedback();
       copySummaryBtn.disabled = false;
     }, 2000);
   });
+
+  const openPopoverFromDetails = (/** @type {'server' | 'ip'} */ kind) => (/** @type {Event} */ e) => {
+    e.stopPropagation();
+    state.routeServerController?.openPopover?.(kind, { forceOpen: true, viewportCentered: true });
+    const focusTargetId = kind === 'server' ? 'closeServerPopoverBtn' : 'closeIpPopoverBtn';
+    const focusEl = /** @type {HTMLElement | null} */ (document.getElementById(focusTargetId));
+    focusEl?.focus?.();
+  };
+  document
+    .getElementById('openServerSelectorFromDetailsBtn')
+    ?.addEventListener('click', openPopoverFromDetails('server'));
+  document
+    .getElementById('openIpPrivacyFromDetailsBtn')
+    ?.addEventListener('click', openPopoverFromDetails('ip'));
 
   const deviceLookupDisclosure = /** @type {HTMLDetailsElement | null} */ (
     document.getElementById('deviceLookupDisclosure')

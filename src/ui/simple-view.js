@@ -88,10 +88,16 @@ export function humanizeSimpleVerdictSummary(summary) {
 export function renderSimpleVerdict(diagnosis) {
   const card = document.getElementById('simpleVerdictCard');
   const badge = document.getElementById('simpleVerdictBadge');
+  const dot = document.getElementById('simpleVerdictDot');
   if (!card) return;
 
   card.classList.remove('hidden', 'severity-good', 'severity-warning', 'severity-danger');
   card.classList.add(`severity-${diagnosis.severity}`);
+
+  if (dot) {
+    dot.classList.remove('tone-good', 'tone-warning', 'tone-danger', 'tone-info');
+    dot.classList.add(`tone-${diagnosis.severity || 'info'}`);
+  }
 
   if (badge) {
     const labels = {
@@ -208,7 +214,7 @@ export function resolveStabilityContextualExplanation(result, stability) {
 
   return {
     available: true,
-    triggerLabel: 'Toque para entender',
+    triggerLabel: 'Entender',
     title: 'Entenda esta oscilação',
     message,
     connectionKind
@@ -253,7 +259,7 @@ export function updateSimpleStabilityCardUI(result, stability) {
   card.setAttribute('aria-expanded', 'false');
   card.setAttribute(
     'aria-label',
-    `Estabilidade ${stability?.label || ''}. ${info.triggerLabel}: ${info.title}`
+    `Estabilidade ${stability?.label || ''}. Toque para entender: ${info.title}`
   );
   hint.textContent = info.triggerLabel;
   hint.classList.remove('hidden');
@@ -262,6 +268,93 @@ export function updateSimpleStabilityCardUI(result, stability) {
   const textEl = createEl('p', '', info.message);
   detail.appendChild(titleEl);
   detail.appendChild(textEl);
+}
+
+/**
+ * Renderiza os 4 cartões práticos de uso ("Ver mais usos") dentro de `#moreUsesDisclosure`
+ * exclusivamente via DOM API segura.
+ *
+ * @param {import('../types.js').CapabilityCard[]} capabilities
+ */
+export function renderPracticalCapabilitiesPanel(capabilities) {
+  if (typeof document === 'undefined' || !document) return;
+  const grid = document.getElementById('capabilitiesGrid');
+  const emptyEl = document.getElementById('moreUsesEmpty');
+  if (!grid) return;
+
+  clearElement(grid);
+  const list = Array.isArray(capabilities) ? capabilities : [];
+  if (list.length === 0) {
+    grid.classList.add('hidden');
+    emptyEl?.classList?.remove('hidden');
+    return;
+  }
+
+  emptyEl?.classList?.add('hidden');
+  grid.classList.remove('hidden');
+
+  for (const cap of list) {
+    const tone =
+      cap.tone === 'good' || cap.tone === 'warning' || cap.tone === 'danger' || cap.tone === 'info'
+        ? cap.tone
+        : 'info';
+    const card = createEl('article', 'capability-card');
+
+    const head = createEl('div', 'capability-card-head');
+    head.appendChild(createEl('h3', 'capability-card-title', cap.title || ''));
+    head.appendChild(createEl('span', `capability-pill tone-${tone}`, cap.status || '—'));
+
+    card.appendChild(head);
+    if (cap.description) {
+      card.appendChild(createEl('p', 'capability-card-detail', cap.description));
+    }
+    grid.appendChild(card);
+  }
+}
+
+/**
+ * Limpa a grade de "Ver mais usos" ao iniciar ou cancelar uma medição.
+ */
+export function resetPracticalCapabilitiesPanel() {
+  if (typeof document === 'undefined' || !document) return;
+  const grid = document.getElementById('capabilitiesGrid');
+  const emptyEl = document.getElementById('moreUsesEmpty');
+  if (grid) {
+    clearElement(grid);
+    grid.classList.add('hidden');
+  }
+  emptyEl?.classList?.remove('hidden');
+}
+
+/**
+ * Sincroniza o resumo dentro do acordeão `#connectionDetailsDisclosure`, respeitando
+ * integralmente o modo de privacidade `hidden` (nunca exibindo IP/ASN/ISP ocultos).
+ *
+ * @param {{
+ *   routeLabel?: string | null,
+ *   pingText?: string | null,
+ *   ipDisplayText?: string | null,
+ *   ipShareMode?: 'full' | 'masked' | 'hidden',
+ *   isLoadingIp?: boolean
+ * }} info
+ */
+export function updateConnectionDetailsSummary(info = {}) {
+  if (typeof document === 'undefined' || !document) return;
+
+  if (info.routeLabel) {
+    setText('connDetailRoute', info.routeLabel);
+  }
+  setText('connDetailPing', info.pingText || '—');
+
+  if (info.ipShareMode === 'hidden') {
+    setText('connDetailIp', 'Oculto pela privacidade');
+    return;
+  }
+  if (info.isLoadingIp) {
+    setText('connDetailIp', 'Detectando...');
+    return;
+  }
+  setText('connDetailIp', info.ipDisplayText || 'Indisponível');
 }
 
 /**

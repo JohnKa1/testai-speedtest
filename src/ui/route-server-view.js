@@ -211,6 +211,8 @@ export function updateIpBadgeUI(clientNetwork, ipShareMode = 'masked', options =
     setText('ipAddressValue', 'Oculto pela privacidade');
     setText('ipIspValue', 'Oculto pela privacidade');
     setText('ipLocationValue', 'Oculto pela privacidade');
+    setText('connDetailIp', 'Oculto pela privacidade');
+    setText('connPopoverIp', 'Oculto pela privacidade');
     dotEl?.classList?.add('hidden');
     badgeBtn?.classList?.remove('is-offline');
     if (copyBtn) copyBtn.disabled = true;
@@ -226,6 +228,8 @@ export function updateIpBadgeUI(clientNetwork, ipShareMode = 'masked', options =
   if (options.isLoading) {
     setText('userIpText', 'Detectando...');
     setText('ipAddressValue', 'Detectando...');
+    setText('connDetailIp', 'Detectando...');
+    setText('connPopoverIp', 'Detectando...');
     dotEl?.classList?.add('hidden');
     badgeBtn?.classList?.remove('is-offline');
     if (copyBtn) copyBtn.disabled = true;
@@ -239,12 +243,16 @@ export function updateIpBadgeUI(clientNetwork, ipShareMode = 'masked', options =
   if (formattedIp) {
     setText('userIpText', formattedIp);
     setText('ipAddressValue', formattedIp);
+    setText('connDetailIp', formattedIp);
+    setText('connPopoverIp', formattedIp);
     dotEl?.classList?.remove('hidden');
     badgeBtn?.classList?.remove('is-offline');
     if (copyBtn) copyBtn.disabled = false;
   } else {
     setText('userIpText', 'IP indisponível');
     setText('ipAddressValue', 'Não detectado');
+    setText('connDetailIp', 'Indisponível');
+    setText('connPopoverIp', 'Indisponível');
     dotEl?.classList?.add('hidden');
     badgeBtn?.classList?.add('is-offline');
     if (copyBtn) copyBtn.disabled = true;
@@ -324,10 +332,18 @@ export function createRouteServerController(deps) {
   const ipBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('userIpBadge')
   );
+  const detailsTriggerBtn = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('connectionDetailsTrigger')
+  );
   const serverPopover = document.getElementById('serverSelectorPopover');
   const ipPopover = document.getElementById('ipIdentityPopover');
+  const detailsPopover = document.getElementById('connectionDetailsPopover');
+  const popoverBackdrop = document.getElementById('routePopoverBackdrop');
   const closeServerBtn = document.getElementById('closeServerPopoverBtn');
   const closeIpBtn = document.getElementById('closeIpPopoverBtn');
+  const closeDetailsBtn = document.getElementById('closeConnectionDetailsPopoverBtn');
+  const openServerFromPopoverBtn = document.getElementById('openServerFromPopoverBtn');
+  const openIpFromPopoverBtn = document.getElementById('openIpFromPopoverBtn');
   const autoDetectBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('autoDetectServersBtn')
   );
@@ -360,18 +376,36 @@ export function createRouteServerController(deps) {
 
   const closeAllPopovers = () => {
     serverPopover?.classList?.add('hidden');
+    serverPopover?.classList?.remove('is-viewport-anchored');
     ipPopover?.classList?.add('hidden');
+    ipPopover?.classList?.remove('is-viewport-anchored');
+    detailsPopover?.classList?.add('hidden');
+    popoverBackdrop?.classList?.add('hidden');
     routeBtn?.setAttribute?.('aria-expanded', 'false');
     ipBtn?.setAttribute?.('aria-expanded', 'false');
+    detailsTriggerBtn?.setAttribute?.('aria-expanded', 'false');
   };
 
-  const openPopover = (target) => {
+  const openPopover = (target, { forceOpen = false, viewportCentered = false } = {}) => {
+    if (target === 'details') {
+      const willOpen = forceOpen || detailsPopover?.classList?.contains('hidden');
+      closeAllPopovers();
+      if (willOpen) {
+        detailsPopover?.classList?.remove('hidden');
+        detailsTriggerBtn?.setAttribute?.('aria-expanded', 'true');
+        syncUI();
+      }
+      return;
+    }
+
     if (target === 'server') {
       if (deps.isRunning()) return;
-      const willOpen = serverPopover?.classList?.contains('hidden');
+      const willOpen = forceOpen || serverPopover?.classList?.contains('hidden');
       closeAllPopovers();
       if (willOpen) {
         serverPopover?.classList?.remove('hidden');
+        serverPopover?.classList?.toggle('is-viewport-anchored', Boolean(viewportCentered));
+        popoverBackdrop?.classList?.toggle('hidden', !viewportCentered);
         routeBtn?.setAttribute?.('aria-expanded', 'true');
         syncUI();
       }
@@ -379,10 +413,12 @@ export function createRouteServerController(deps) {
     }
 
     if (target === 'ip') {
-      const willOpen = ipPopover?.classList?.contains('hidden');
+      const willOpen = forceOpen || ipPopover?.classList?.contains('hidden');
       closeAllPopovers();
       if (willOpen) {
         ipPopover?.classList?.remove('hidden');
+        ipPopover?.classList?.toggle('is-viewport-anchored', Boolean(viewportCentered));
+        popoverBackdrop?.classList?.toggle('hidden', !viewportCentered);
         ipBtn?.setAttribute?.('aria-expanded', 'true');
         syncUI();
       }
@@ -474,8 +510,25 @@ export function createRouteServerController(deps) {
     openPopover('ip');
   });
 
+  detailsTriggerBtn?.addEventListener?.('click', (e) => {
+    e.stopPropagation?.();
+    openPopover('details');
+  });
+
+  openServerFromPopoverBtn?.addEventListener?.('click', (e) => {
+    e.stopPropagation?.();
+    openPopover('server', { forceOpen: true, viewportCentered: false });
+  });
+
+  openIpFromPopoverBtn?.addEventListener?.('click', (e) => {
+    e.stopPropagation?.();
+    openPopover('ip', { forceOpen: true, viewportCentered: false });
+  });
+
   closeServerBtn?.addEventListener?.('click', closeAllPopovers);
   closeIpBtn?.addEventListener?.('click', closeAllPopovers);
+  closeDetailsBtn?.addEventListener?.('click', closeAllPopovers);
+  popoverBackdrop?.addEventListener?.('click', closeAllPopovers);
 
   autoSelectBtn?.addEventListener?.('click', () => {
     deps.onSelectAuto();
@@ -584,6 +637,7 @@ export function createRouteServerController(deps) {
 
   return {
     syncUI,
-    closeAllPopovers
+    closeAllPopovers,
+    openPopover
   };
 }

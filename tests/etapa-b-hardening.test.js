@@ -149,25 +149,29 @@ function createDomElement(tagName, id = '', ns = null) {
 }
 
 describe('TestAi — Etapa B: UX, Privacidade, Hardening e Estabilidade Contextual', () => {
-  it('1/2. Ordem hierárquica da UI: botão principal antes dos cards, secundários abaixo e plano após', () => {
+  it('1/2. Ordem hierárquica da UI: hero com ações integradas (48x48 secundárias), 3 cards fora do hero e plano na segunda dobra', () => {
     const html = readUtf8('index.html');
     const stageIdx = html.indexOf('class="simple-speed-stage"');
+    const verdictIdx = html.indexOf('id="simpleVerdictCard"');
     const primaryIdx = html.indexOf('id="simplePrimaryAction"');
     const startBtnIdx = html.indexOf('id="startBtnSimple"');
     const cancelBtnIdx = html.indexOf('id="cancelBtnSimple"');
-    const gridIdx = html.indexOf('class="simple-summary-grid"');
     const secondaryIdx = html.indexOf('id="simpleSecondaryActions"');
     const shareBtnIdx = html.indexOf('id="shareResultBtn"');
     const copyBtnIdx = html.indexOf('id="copySummaryBtn"');
+    const gridIdx = html.indexOf('class="simple-summary-grid"');
+    const usageIdx = html.indexOf('id="usageVerdictSection"');
     const contractedIdx = html.indexOf('id="simpleContractedInput"');
 
     assert.ok(stageIdx > 0);
-    assert.ok(primaryIdx > stageIdx, 'Ação principal deve ficar abaixo do placar de Mbps');
+    assert.ok(verdictIdx > stageIdx, 'Veredito humano deve ficar abaixo do arco de velocidade');
+    assert.ok(primaryIdx > verdictIdx, 'Barra de ação integrada deve ficar abaixo do diagnóstico no hero');
     assert.ok(startBtnIdx > primaryIdx && cancelBtnIdx > startBtnIdx);
-    assert.ok(gridIdx > cancelBtnIdx, 'Botão principal deve aparecer antes dos cards de métricas');
-    assert.ok(secondaryIdx > gridIdx, 'Ações secundárias devem aparecer após os cards');
-    assert.ok(shareBtnIdx > secondaryIdx && copyBtnIdx > shareBtnIdx);
-    assert.ok(contractedIdx > secondaryIdx, 'Campo de plano contratado deve ficar após as ações secundárias');
+    assert.ok(secondaryIdx > cancelBtnIdx && shareBtnIdx > secondaryIdx && copyBtnIdx > shareBtnIdx);
+    assert.ok(gridIdx > copyBtnIdx, 'Grade compacta de 3 métricas deve ficar logo abaixo do card principal');
+    assert.ok(usageIdx > gridIdx, 'Bloco "Pronto para o seu dia a dia?" deve ficar após os 3 cards');
+    assert.ok(contractedIdx > usageIdx, 'Campo de plano contratado deve ficar discreto na segunda dobra');
+    assert.equal(html.includes('id="simpleDownloadVal"'), false, 'Download redundante não deve duplicar nos cards inferiores');
   });
 
   it('3/11. Posição fixa e controle de estado de execução (#startBtnSimple disabled/Medindo... + #cancelBtnSimple + Escape)', () => {
