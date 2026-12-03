@@ -538,14 +538,33 @@ input[type='number']::-webkit-inner-spin-button {
 
 .route-popover-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
 }
 
 .route-popover-title-wrap {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 140px;
+}
+
+.route-popover-header:has(.sheet-back-btn:not(.hidden)) {
+  align-items: center;
+}
+
+.route-popover-header:has(.sheet-back-btn:not(.hidden)) .sheet-back-btn {
+  order: 1;
+}
+
+.route-popover-header:has(.sheet-back-btn:not(.hidden)) .route-popover-header-actions {
+  order: 2;
+  margin-left: auto;
+}
+
+.route-popover-header:has(.sheet-back-btn:not(.hidden)) .route-popover-title-wrap {
+  order: 3;
+  flex: 1 0 100%;
 }
 
 .route-popover-title {
