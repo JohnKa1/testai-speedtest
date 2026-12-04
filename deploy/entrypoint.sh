@@ -8,21 +8,31 @@ json_escape() {
 # Valida token-a-token ALLOWED_FRAME_ANCESTORS contra injeção de diretivas Nginx/CSP.
 # Aceita apenas keywords CSP ('self', 'none'), '*' ou origens/esquemas válidos.
 sanitize_frame_ancestors() {
+  case "$1" in
+    *';'*|*'"'*|*'{'*|*'}'*|*'$'*|*'`'*|*'\'*)
+      printf '%s' "'self'"
+      return
+      ;;
+  esac
+
   raw="$(printf '%s' "$1" | tr '\r\n\t' '   ')"
   safe_list=""
+  set -f
   for token in $raw; do
     case "$token" in
       "'self'"|"'none'"|'*'|'https:'|'http:')
         safe_list="${safe_list}${safe_list:+ }${token}"
         ;;
       *)
-        if printf '%s' "$token" | grep -Eq '^https?://[A-Za-z0-9.*-]+(:[0-9]{1,5})?(/[^\s;"\\{}$`]*)?$' || \
-           printf '%s' "$token" | grep -Eq '^[A-Za-z0-9.*-]+(:[0-9]{1,5})?$'; then
+        if printf '%s' "$token" | grep -Eq '^https?://(\*\.)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?(/[A-Za-z0-9._~/%+-]*)?$' || \
+           printf '%s' "$token" | grep -Eq '^localhost(:[0-9]{1,5})?$' || \
+           printf '%s' "$token" | grep -Eq '^(\*\.)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(:[0-9]{1,5})?$'; then
           safe_list="${safe_list}${safe_list:+ }${token}"
         fi
         ;;
     esac
   done
+  set +f
 
   if [ -z "$safe_list" ]; then
     printf '%s' "'self'"
