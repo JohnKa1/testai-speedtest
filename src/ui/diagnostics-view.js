@@ -10,6 +10,7 @@ import {
   formatDateTime,
   formatDuration,
   formatMetricWithUnit,
+  formatPtBrDecimal,
   resolvePrimaryAndPeakSpeed,
   setText
 } from '../utils/formatters.js';
@@ -207,7 +208,9 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
 
   const formatDist = (statObj, decimals = 1) => {
     if (!statObj) return '—';
-    return `${statObj.min.toFixed(decimals)} / ${statObj.p50.toFixed(decimals)} / ${statObj.mean.toFixed(decimals)}`;
+    return formatPtBrDecimal(
+      `${statObj.min.toFixed(decimals)} / ${statObj.p50.toFixed(decimals)} / ${statObj.mean.toFixed(decimals)}`
+    );
   };
 
   const statusLabels = {
@@ -220,7 +223,7 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
   const rows = [
     {
       name: isCommercial ? 'Download (P90 · Comercial)' : 'Download (P50 · Sustentado)',
-      value: formatMetricWithUnit(dlInfo.primary, 'Mbps', 2, dlInfo.status),
+      value: formatPtBrDecimal(formatMetricWithUnit(dlInfo.primary, 'Mbps', 2, dlInfo.status)),
       samples: s.download?.count ?? 0,
       dist: formatDist(s.download, 1),
       status: statusLabels[dlInfo.status]
@@ -229,7 +232,9 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
       ? [
           {
             name: 'Download Sustentado (P50)',
-            value: formatMetricWithUnit(s.download?.p50 ?? dlInfo.sustained, 'Mbps', 2, dlInfo.status),
+            value: formatPtBrDecimal(
+              formatMetricWithUnit(s.download?.p50 ?? dlInfo.sustained, 'Mbps', 2, dlInfo.status)
+            ),
             samples: s.download?.count ?? 0,
             dist: formatDist(s.download, 1),
             status: statusLabels[dlInfo.status]
@@ -238,7 +243,7 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
       : []),
     {
       name: isCommercial ? 'Upload (P90 · Comercial)' : 'Upload (P50 · Sustentado)',
-      value: formatMetricWithUnit(ulInfo.primary, 'Mbps', 2, ulInfo.status),
+      value: formatPtBrDecimal(formatMetricWithUnit(ulInfo.primary, 'Mbps', 2, ulInfo.status)),
       samples: s.upload?.count ?? 0,
       dist: formatDist(s.upload, 1),
       status: statusLabels[ulInfo.status]
@@ -247,7 +252,9 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
       ? [
           {
             name: 'Upload Sustentado (P50)',
-            value: formatMetricWithUnit(s.upload?.p50 ?? ulInfo.sustained, 'Mbps', 2, ulInfo.status),
+            value: formatPtBrDecimal(
+              formatMetricWithUnit(s.upload?.p50 ?? ulInfo.sustained, 'Mbps', 2, ulInfo.status)
+            ),
             samples: s.upload?.count ?? 0,
             dist: formatDist(s.upload, 1),
             status: statusLabels[ulInfo.status]
@@ -256,48 +263,54 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
       : []),
     {
       name: 'Ping Ocioso (P50)',
-      value: formatMetricWithUnit(m.ping.value, 'ms', 1, m.ping.status),
+      value: formatPtBrDecimal(formatMetricWithUnit(m.ping.value, 'ms', 1, m.ping.status)),
       samples: s.unloadedLatency?.count ?? 0,
       dist: formatDist(s.unloadedLatency, 1),
       status: statusLabels[m.ping.status]
     },
     {
       name: 'Jitter Ocioso',
-      value: formatMetricWithUnit(m.jitter.value, 'ms', 2, m.jitter.status),
+      value: formatPtBrDecimal(formatMetricWithUnit(m.jitter.value, 'ms', 2, m.jitter.status)),
       samples: s.unloadedLatency?.count ?? 0,
       dist: '—',
       status: statusLabels[m.jitter.status]
     },
     {
       name: 'Latência sob Download (P50)',
-      value:
+      value: formatPtBrDecimal(
         m.downloadLatency.status === METRIC_STATUS.MEASURED
           ? `${formatMetricWithUnit(m.downloadLatency.value, 'ms', 1, m.downloadLatency.status)} (${formatCoherentDeltaMs(m.ping.value, m.downloadLatency.value, m.downloadLatencyDelta.value)})`
-          : formatMetricWithUnit(m.downloadLatency.value, 'ms', 1, m.downloadLatency.status),
+          : formatMetricWithUnit(m.downloadLatency.value, 'ms', 1, m.downloadLatency.status)
+      ),
       samples: s.downloadLatency?.count ?? 0,
       dist: formatDist(s.downloadLatency, 1),
       status: statusLabels[m.downloadLatency.status]
     },
     {
       name: 'Latência sob Upload (P50)',
-      value:
+      value: formatPtBrDecimal(
         m.uploadLatency.status === METRIC_STATUS.MEASURED
           ? `${formatMetricWithUnit(m.uploadLatency.value, 'ms', 1, m.uploadLatency.status)} (${formatCoherentDeltaMs(m.ping.value, m.uploadLatency.value, m.uploadLatencyDelta.value)})`
-          : formatMetricWithUnit(m.uploadLatency.value, 'ms', 1, m.uploadLatency.status),
+          : formatMetricWithUnit(m.uploadLatency.value, 'ms', 1, m.uploadLatency.status)
+      ),
       samples: s.uploadLatency?.count ?? 0,
       dist: formatDist(s.uploadLatency, 1),
       status: statusLabels[m.uploadLatency.status]
     },
     {
       name: 'Jitter sob Download',
-      value: formatMetricWithUnit(m.downloadJitter.value, 'ms', 2, m.downloadJitter.status),
+      value: formatPtBrDecimal(
+        formatMetricWithUnit(m.downloadJitter.value, 'ms', 2, m.downloadJitter.status)
+      ),
       samples: s.downloadLatency?.count ?? 0,
       dist: '—',
       status: statusLabels[m.downloadJitter.status]
     },
     {
       name: 'Jitter sob Upload',
-      value: formatMetricWithUnit(m.uploadJitter.value, 'ms', 2, m.uploadJitter.status),
+      value: formatPtBrDecimal(
+        formatMetricWithUnit(m.uploadJitter.value, 'ms', 2, m.uploadJitter.status)
+      ),
       samples: s.uploadLatency?.count ?? 0,
       dist: '—',
       status: statusLabels[m.uploadJitter.status]
@@ -332,9 +345,9 @@ export function renderTechnicalPanel(result, runtimeConfig = null) {
   clearElement(ctxGrid);
   const metaItems = [
     ['Data / Hora', formatDateTime(result.timestamp)],
-    ['Duração Total', formatDuration(result.durationMs)],
-    ['Dados Download', formatBytes(result.transfer.totalDownloadBytes)],
-    ['Dados Upload', formatBytes(result.transfer.totalUploadBytes)],
+    ['Duração Total', formatPtBrDecimal(formatDuration(result.durationMs))],
+    ['Dados Download', formatPtBrDecimal(formatBytes(result.transfer.totalDownloadBytes))],
+    ['Dados Upload', formatPtBrDecimal(formatBytes(result.transfer.totalUploadBytes))],
     ['Perfil Executado', result.profile.label],
     ['Meio Declarado', result.context.linkType],
     ...(result.server?.label ? [['Servidor Utilizado', result.server.label]] : []),

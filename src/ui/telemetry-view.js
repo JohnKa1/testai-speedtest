@@ -2,7 +2,7 @@
  * Módulo de visualização de telemetria ao vivo, progresso, banners e controles.
  */
 
-import { computeGaugePercent, setText } from '../utils/formatters.js';
+import { computeGaugePercent, formatPtBrDecimal, setText } from '../utils/formatters.js';
 import { isNonNegativeNumber, METRIC_STATUS } from '../utils/validators.js';
 import {
   renderLatencyComparisonChart,
@@ -205,8 +205,9 @@ export function formatContractedPlanReference(measuredMbps, contractedMbps) {
  * Atualiza rótulo de teto da escala e marcador visual do plano contratado no arco SVG.
  *
  * @param {number | null | undefined} contractedMbps
+ * @param {{ isIdle?: boolean }} [options]
  */
-export function updateSimpleGaugePlanMarker(contractedMbps) {
+export function updateSimpleGaugePlanMarker(contractedMbps, { isIdle = false } = {}) {
   if (typeof document === 'undefined') return;
   const scaleMax = resolveGaugeScaleMax(contractedMbps);
   setText('simpleGaugeMaxLabel', formatGaugeScaleMaxLabel(scaleMax));
@@ -246,7 +247,7 @@ export function updateSimpleGaugePlanMarker(contractedMbps) {
 
   marker.setAttribute('cx', cx.toFixed(1));
   marker.setAttribute('cy', cy.toFixed(1));
-  marker.classList.remove('hidden');
+  marker.classList.toggle('hidden', Boolean(isIdle));
 }
 
 export function computeSmoothedTarget(points) {
@@ -326,10 +327,10 @@ export function updateLoadedJitterUI(dlJitterMetric, ulJitterMetric, showEmptyWh
 
   setContainerEmpty('loadedJitterValue', false);
   const maxVal = Math.max(hasDl ? dlJitterMetric.value : 0, hasUl ? ulJitterMetric.value : 0);
-  setText('loadedJitterValue', `${maxVal.toFixed(1)} ms`);
+  setText('loadedJitterValue', `${formatPtBrDecimal(maxVal.toFixed(1))} ms`);
   setText(
     'loadedJitterBreakdownMeta',
-    `↓ ${hasDl ? dlJitterMetric.value.toFixed(1) : '—'} · ↑ ${hasUl ? ulJitterMetric.value.toFixed(1) : '—'} ms`
+    `↓ ${hasDl ? formatPtBrDecimal(dlJitterMetric.value.toFixed(1)) : '—'} · ↑ ${hasUl ? formatPtBrDecimal(ulJitterMetric.value.toFixed(1)) : '—'} ms`
   );
 }
 
@@ -418,7 +419,7 @@ export function resetTelemetryUI(profileLabel, thermometer = null) {
   document.getElementById('simpleVerdictCard')?.classList.add('hidden');
 
   // Modo Avançado
-  setText('currentSpeed', '0.0');
+  setText('currentSpeed', '0,0');
   setText('liveMetricTitle', 'VAZÃO ATUAL');
   setText('phaseLabel', 'Iniciando');
   setText('avgSpeed', '—');
@@ -513,10 +514,20 @@ export function setRunningControls(isRunning, { hasCompleted = false } = {}) {
     }
   }
   if (active) {
-    document.getElementById('serverSelectorPopover')?.classList?.add('hidden');
-    document.getElementById('serverSelectorPopover')?.classList?.remove('is-viewport-anchored');
-    document.getElementById('connectionDetailsPopover')?.classList?.add('hidden');
-    document.getElementById('routePopoverBackdrop')?.classList?.add('hidden');
+    for (const id of [
+      'serverSelectorPopover',
+      'ipIdentityPopover',
+      'connectionDetailsPopover'
+    ]) {
+      const sheetEl = document.getElementById(id);
+      sheetEl?.classList?.add?.('hidden');
+      sheetEl?.classList?.remove?.('is-open', 'is-closing', 'is-viewport-anchored');
+    }
+    const backdropEl = document.getElementById('routePopoverBackdrop');
+    backdropEl?.classList?.add?.('hidden');
+    backdropEl?.classList?.remove?.('is-open', 'is-closing');
+    document.body?.classList?.remove?.('is-sheet-open');
+    document.getElementById('userIpBadge')?.setAttribute?.('aria-expanded', 'false');
     document.getElementById('connectionDetailsTrigger')?.setAttribute?.('aria-expanded', 'false');
   }
 }

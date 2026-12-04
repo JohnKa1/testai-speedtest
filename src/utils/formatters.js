@@ -41,6 +41,17 @@ export function formatSpeed(mbps, decimals = 1, status = METRIC_STATUS.MEASURED)
 }
 
 /**
+ * Converte ponto decimal numérico para vírgula pt-BR na camada visual,
+ * preservando placeholders ('—', 'N/D', 'Falha') e unidades intactos.
+ *
+ * @param {string | number | null | undefined} text
+ * @returns {string}
+ */
+export function formatPtBrDecimal(text) {
+  return String(text ?? '').replace(/(\d)\.(\d)/g, '$1,$2');
+}
+
+/**
  * Formata velocidade adaptando para Gbps quando >= 1000 Mbps.
  */
 export function formatAdaptiveSpeed(mbps) {

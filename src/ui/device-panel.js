@@ -1,10 +1,12 @@
 /**
  * Módulo de visualização e controle da seção "Capacidade do Celular ou Aparelho Testado".
+ * Controla apenas a seleção de marca (Etapa 1), orquestração de busca com cancelamento
+ * de race condition e o painel comparativo de resultado (#deviceResultPanel).
+ * O diálogo modal de modelo opera de forma desacoplada por contrato injetado.
  */
 
 import { evaluateDeviceComparison } from '../diagnostics/capability-advisor.js';
 import { clearElement, createEl } from '../utils/formatters.js';
-import { buildGoogleSearchUrl } from '../utils/google-search.js';
 
 /** @type {Record<string, string>} */
 const BRAND_SEARCH_NAME_BY_ID = Object.freeze({
@@ -42,21 +44,22 @@ export function showDeviceFeedback(tone, text) {
   el.className = `device-feedback tone-${tone}`;
   clearElement(el);
   el.textContent = text;
-  el.classList.remove('hidden');
+  el.classList?.remove?.('hidden');
 }
 
 export function hideDeviceFeedback() {
   const el = document.getElementById('deviceFeedback');
-  if (el) el.classList.add('hidden');
+  if (el) el.classList?.add?.('hidden');
   const linkEl = document.getElementById('deviceGoogleLink');
-  if (linkEl) linkEl.classList.remove('is-secondary-action');
+  if (linkEl) linkEl.classList?.remove?.('is-secondary-action');
 }
 
 /**
  * @param {import('../types.js').DeviceSpec} device
  * @param {import('../types.js').SpeedTestResult | null} [lastResult]
+ * @param {{ onChangeModel?: ((triggerEl: HTMLElement | null) => void) | null }} [options]
  */
-export function renderDeviceComparisonPanel(device, lastResult = null) {
+export function renderDeviceComparisonPanel(device, lastResult = null, options = {}) {
   const panel = document.getElementById('deviceResultPanel');
   if (!panel || !device) return;
 
@@ -64,9 +67,9 @@ export function renderDeviceComparisonPanel(device, lastResult = null) {
   if (!comparison) return;
 
   clearElement(panel);
-  panel.classList.remove('hidden');
+  panel.classList?.remove?.('hidden');
 
-  // Cabeçalho do dispositivo com selo de categoria e status de teste
+  // Cabeçalho do dispositivo com selo de categoria, status de teste e ação de troca de modelo
   const header = createEl('div', 'device-result-header');
   const titleBox = createEl('div', '');
   titleBox.appendChild(createEl('h3', 'device-result-title', comparison.deviceName));
@@ -82,6 +85,20 @@ export function renderDeviceComparisonPanel(device, lastResult = null) {
   badgesWrap.appendChild(
     createEl('span', `capability-pill tone-${comparison.verdictTone}`, comparison.verdictBadge)
   );
+
+  const changeModelBtn = /** @type {HTMLButtonElement} */ (
+    createEl('button', 'btn-secondary device-change-model-btn', 'Alterar modelo')
+  );
+  changeModelBtn.type = 'button';
+  changeModelBtn.id = 'changeDeviceModelBtn';
+  if (typeof options?.onChangeModel === 'function') {
+    changeModelBtn.addEventListener?.('click', (ev) => {
+      ev?.stopPropagation?.();
+      options.onChangeModel?.(changeModelBtn);
+    });
+  }
+  badgesWrap.appendChild(changeModelBtn);
+
   header.appendChild(badgesWrap);
   panel.appendChild(header);
 
@@ -228,12 +245,21 @@ export function getBrandPlaceholderExample(brand) {
   };
 }
 
-export function createDevicePanelController({ deviceService, state }) {
+/**
+ * @param {{ deviceService?: any, state?: any, modelDialog?: any }} [config]
+ */
+export function createDevicePanelController(config = {}) {
+  const { deviceService = {}, state = {}, modelDialog = null } = config;
   if (!state.selectedBrandId) {
     state.selectedBrandId = null;
   }
 
   let lastInteractionWasPointer = false;
+  /** @type {AbortController | null} */
+  let activeLookupAbortController = null;
+
+  const supportsDomBubbling = (el) =>
+    typeof HTMLElement === 'function' && el instanceof HTMLElement;
 
   function getBrandsList() {
     return typeof deviceService.getSupportedBrands === 'function'
@@ -253,141 +279,85 @@ export function createDevicePanelController({ deviceService, state }) {
     return null;
   }
 
-  function clearSuggestions() {
-    const box = document.getElementById('deviceSuggestionsBox');
-    const container = document.getElementById('deviceLiveSuggestions');
-    if (box) box.classList.add('hidden');
-    if (container) clearElement(container);
+  function buildBrandMeta(brand) {
+    const { placeholderText } = getBrandPlaceholderExample(brand);
+    return {
+      id: brand.id,
+      displayLabel: getBrandDisplayLabel(brand),
+      placeholderText,
+      searchBrand: getBrandSearchName(brand.id)
+    };
   }
 
-  function closeSuggestionsOnEscape(ev) {
-    if (!ev || ev.key !== 'Escape') return;
-    const box = document.getElementById('deviceSuggestionsBox');
-    const wasOpen = Boolean(box && !box.classList.contains('hidden'));
-    clearSuggestions();
-    if (wasOpen && typeof ev.preventDefault === 'function') {
-      ev.preventDefault();
+  function cancelPendingLookup() {
+    state.deviceLookupSeq = (state.deviceLookupSeq || 0) + 1;
+    if (activeLookupAbortController) {
+      activeLookupAbortController.abort();
+      activeLookupAbortController = null;
     }
-    const input = /** @type {HTMLInputElement | null} */ (
-      document.getElementById('deviceQueryInput')
-    );
-    if (input && typeof input.focus === 'function') {
-      input.focus();
-    }
+    modelDialog?.setBusy?.(false, '');
   }
 
   function clearResultPanel() {
     state.selectedDevice = null;
     const panel = document.getElementById('deviceResultPanel');
     if (panel) {
-      panel.classList.add('hidden');
+      panel.classList?.add?.('hidden');
       clearElement(panel);
     }
   }
 
-  function syncGoogleFallbackLink(rawModel = '', { highlightAsAction = false } = {}) {
-    const linkEl = /** @type {HTMLAnchorElement | null} */ (
-      document.getElementById('deviceGoogleLink')
-    );
-    const searchBrand = getBrandSearchName(state.selectedBrandId);
-    const url = buildGoogleSearchUrl(searchBrand, rawModel);
-
-    if (!linkEl) return url;
-
-    if (!linkEl.dataset?.guardBound) {
-      if (linkEl.dataset) linkEl.dataset.guardBound = 'true';
-      linkEl.addEventListener('click', (ev) => {
-        if (linkEl.getAttribute('aria-disabled') === 'true' || !linkEl.getAttribute('href')) {
-          if (typeof ev?.preventDefault === 'function') ev.preventDefault();
-        }
-      });
+  function openModelDialogForCurrentBrand(triggerEl = null) {
+    const brands = getBrandsList();
+    const brand =
+      brands.find((b) => b.id === state.selectedBrandId) ||
+      brands.find((b) => b.id === 'samsung') ||
+      brands[0];
+    if (!brand) return;
+    if (!state.selectedBrandId) {
+      state.selectedBrandId = brand.id;
     }
-
-    if (!url) {
-      if (typeof linkEl.removeAttribute === 'function') {
-        linkEl.removeAttribute('href');
-      }
-      linkEl.setAttribute('aria-disabled', 'true');
-      linkEl.classList.remove('is-secondary-action');
-      return null;
-    }
-
-    linkEl.setAttribute('href', url);
-    linkEl.setAttribute('aria-disabled', 'false');
-    linkEl.classList.toggle('is-secondary-action', Boolean(highlightAsAction));
-    return url;
-  }
-
-  function renderLiveSuggestions(rawInput = '') {
-    const box = document.getElementById('deviceSuggestionsBox');
-    const container = document.getElementById('deviceLiveSuggestions');
-    const titleEl = document.getElementById('deviceSuggestionsTitle');
-    if (!box || !container || typeof deviceService.getBrandSuggestions !== 'function') return;
-
-    const brandId = state.selectedBrandId;
-    const trimmed = String(rawInput || '').trim();
-    if (!brandId || !trimmed) {
-      box.classList.add('hidden');
-      clearElement(container);
-      return;
-    }
-
-    const suggestions = deviceService.getBrandSuggestions(brandId, trimmed, 10);
-    clearElement(container);
-
-    if (!Array.isArray(suggestions) || suggestions.length === 0) {
-      box.classList.add('hidden');
-      return;
-    }
-
-    if (titleEl) {
-      titleEl.textContent = 'Modelos correspondentes:';
-    }
-
-    suggestions.forEach((item) => {
-      const btn = createEl('button', 'chip-btn suggestion-chip', item.model);
-      btn.type = 'button';
-      btn.setAttribute('role', 'option');
-
-      btn.addEventListener('keydown', closeSuggestionsOnEscape);
-
-      btn.addEventListener('click', () => {
-        container.querySelectorAll('.chip-btn.is-active').forEach((el) => {
-          el.classList.remove('is-active');
-        });
-        btn.classList.add('is-active');
-        const input = /** @type {HTMLInputElement | null} */ (
-          document.getElementById('deviceQueryInput')
-        );
-        if (input) {
-          input.value = item.model;
-        }
-        handleDeviceLookup(item.model, { brandId });
-      });
-
-      container.appendChild(btn);
+    deviceService.warmBrand?.(brand.id);
+    modelDialog?.openForBrand?.(buildBrandMeta(brand), {
+      triggerEl,
+      preserveInput: true,
+      focusInput: true
     });
-
-    box.classList.remove('hidden');
   }
 
-  function selectBrand(brandId, { focusInput = false, preserveInput = false } = {}) {
+  function renderResult(device, lastResult = state.lastResult) {
+    renderDeviceComparisonPanel(device, lastResult, {
+      onChangeModel: (triggerEl) => openModelDialogForCurrentBrand(triggerEl)
+    });
+  }
+
+  function selectBrand(
+    brandId,
+    { focusInput = false, preserveInput = false, triggerEl = null, openDialog = focusInput } = {}
+  ) {
     const brands = getBrandsList();
     const brand = brands.find((b) => b.id === brandId);
     if (!brand) return;
 
-    const displayLabel = getBrandDisplayLabel(brand);
-    const { placeholderText } = getBrandPlaceholderExample(brand);
+    deviceService.warmBrand?.(brand.id);
+
+    // Cancela imediatamente qualquer consulta anterior em voo ao trocar de marca (correção P6 race condition)
+    if (!preserveInput) {
+      cancelPendingLookup();
+      clearResultPanel();
+    }
+
+    const brandMeta = buildBrandMeta(brand);
     state.selectedBrandId = brand.id;
 
     // Atualiza opções da Etapa 1 (rádios nativos + labels estilizados)
     const brandGrid = document.getElementById('deviceBrandGrid');
     if (brandGrid) {
-      brandGrid.querySelectorAll('.brand-option').forEach((cardEl) => {
-        const isCurrent = cardEl.getAttribute('data-brand-id') === brand.id;
-        cardEl.classList.toggle('is-active', isCurrent);
+      brandGrid.querySelectorAll?.('.brand-option')?.forEach((cardEl) => {
+        const isCurrent = cardEl.getAttribute?.('data-brand-id') === brand.id;
+        cardEl.classList?.toggle?.('is-active', isCurrent);
       });
-      brandGrid.querySelectorAll('.brand-radio').forEach((radioEl) => {
+      brandGrid.querySelectorAll?.('.brand-radio')?.forEach((radioEl) => {
         const input = /** @type {HTMLInputElement} */ (radioEl);
         input.checked = input.value === brand.id;
       });
@@ -395,52 +365,17 @@ export function createDevicePanelController({ deviceService, state }) {
 
     const brandStatus = document.getElementById('deviceBrandStatus');
     if (brandStatus) {
-      brandStatus.textContent = `Marca selecionada: ${displayLabel}. Campo Modelo da ${displayLabel} disponível.`;
+      brandStatus.textContent = `Marca selecionada: ${brandMeta.displayLabel}. Campo Modelo da ${brandMeta.displayLabel} disponível.`;
     }
 
-    // Revela Passo 2 removendo .hidden (E4, E11)
-    const step2 = document.getElementById('deviceModelStep');
-    if (step2) {
-      step2.classList.remove('hidden');
-    }
-
-    const labelEl = document.getElementById('deviceQueryLabel');
-    if (labelEl) {
-      labelEl.textContent = `Modelo da ${displayLabel}`;
-    }
-
-    const inputEl = /** @type {HTMLInputElement | null} */ (
-      document.getElementById('deviceQueryInput')
-    );
-    const searchBtn = /** @type {HTMLButtonElement | null} */ (
-      document.getElementById('deviceSearchBtn')
-    );
-
-    if (inputEl) {
-      inputEl.disabled = false;
-      inputEl.placeholder = placeholderText;
-      if (!preserveInput) {
-        inputEl.value = '';
-      }
-      if (focusInput && typeof inputEl.focus === 'function') {
-        inputEl.focus();
-      }
-    }
-
-    if (searchBtn) {
-      searchBtn.disabled = false;
-    }
-
-    // Estado 5 (4.1): Troca de marca limpa a caixa, as opções coerentes, o resultado e o link do Google
-    hideDeviceFeedback();
-    if (!preserveInput) {
-      clearSuggestions();
-      clearResultPanel();
-      syncGoogleFallbackLink('', { highlightAsAction: false });
+    if (openDialog) {
+      modelDialog?.openForBrand?.(brandMeta, {
+        triggerEl,
+        preserveInput,
+        focusInput
+      });
     } else {
-      const currentVal = inputEl ? inputEl.value : '';
-      renderLiveSuggestions(currentVal);
-      syncGoogleFallbackLink(currentVal, { highlightAsAction: false });
+      modelDialog?.prepareBrand?.(brandMeta, { preserveInput });
     }
   }
 
@@ -450,6 +385,132 @@ export function createDevicePanelController({ deviceService, state }) {
 
     clearElement(brandGrid);
     const brands = getBrandsList();
+    const useDelegation = supportsDomBubbling(brandGrid);
+
+    const markPointerInteraction = () => {
+      lastInteractionWasPointer = true;
+    };
+
+    const handleBrandRadioKeyDown = (ev, fallbackRadio = null) => {
+      if (
+        ev.key === 'ArrowLeft' ||
+        ev.key === 'ArrowRight' ||
+        ev.key === 'ArrowUp' ||
+        ev.key === 'ArrowDown' ||
+        ev.key === ' ' ||
+        ev.key === 'Spacebar'
+      ) {
+        lastInteractionWasPointer = false;
+        return;
+      }
+      if (ev.key === 'Enter') {
+        ev.preventDefault?.();
+        const targetEl = /** @type {HTMLInputElement | null} */ (
+          ev?.target?.closest?.('.brand-radio') || fallbackRadio || null
+        );
+        const brandId = targetEl?.value || state.selectedBrandId;
+        if (brandId) {
+          selectBrand(brandId, {
+            focusInput: true,
+            openDialog: true,
+            preserveInput: state.selectedBrandId === brandId,
+            triggerEl: targetEl
+          });
+        }
+      }
+    };
+
+    const handleBrandRadioClick = (ev) => {
+      if (typeof ev.detail === 'number' && ev.detail > 0) {
+        lastInteractionWasPointer = true;
+      }
+    };
+
+    const handleBrandOptionClick = (brandId, triggerEl = null) => {
+      // Ao tocar novamente na marca já selecionada, reabre a folha modal preservando o texto
+      if (state.selectedBrandId === brandId) {
+        openModelDialogForCurrentBrand(triggerEl);
+      }
+    };
+
+    const handleBrandRadioChange = (radioEl) => {
+      if (radioEl?.checked) {
+        const shouldFocus = lastInteractionWasPointer;
+        lastInteractionWasPointer = false;
+        selectBrand(radioEl.value, {
+          focusInput: shouldFocus,
+          openDialog: shouldFocus,
+          preserveInput: false,
+          triggerEl: radioEl
+        });
+      }
+    };
+
+    if (useDelegation && brandGrid.dataset && !brandGrid.dataset.delegatedBound) {
+      brandGrid.dataset.delegatedBound = 'true';
+      brandGrid.addEventListener('pointerdown', (ev) => {
+        const targetEl = /** @type {Element | null} */ (ev?.target || null);
+        if (targetEl?.closest?.('.brand-option')) markPointerInteraction();
+      });
+      brandGrid.addEventListener('mousedown', (ev) => {
+        const targetEl = /** @type {Element | null} */ (ev?.target || null);
+        if (targetEl?.closest?.('.brand-option')) markPointerInteraction();
+      });
+      brandGrid.addEventListener(
+        'touchstart',
+        (ev) => {
+          const targetEl = /** @type {Element | null} */ (ev?.target || null);
+          if (targetEl?.closest?.('.brand-option')) markPointerInteraction();
+        },
+        { passive: true }
+      );
+      brandGrid.addEventListener('keydown', (ev) => {
+        const targetEl = /** @type {Element | null} */ (ev?.target || null);
+        const radioEl = /** @type {HTMLInputElement | null} */ (
+          targetEl?.closest?.('.brand-radio') || null
+        );
+        if (radioEl) {
+          handleBrandRadioKeyDown(ev, radioEl);
+        }
+      });
+      brandGrid.addEventListener('click', (ev) => {
+        // Impede que o listener global de clique externo feche o diálogo ao clicar em uma marca
+        ev?.stopPropagation?.();
+        const targetEl = /** @type {Element | null} */ (ev?.target || null);
+        const radioEl = /** @type {HTMLInputElement | null} */ (
+          targetEl?.closest?.('.brand-radio') || null
+        );
+        if (radioEl) {
+          handleBrandRadioClick(ev);
+          return;
+        }
+        const labelEl = /** @type {HTMLElement | null} */ (
+          targetEl?.closest?.('.brand-option') || null
+        );
+        const brandId = labelEl?.getAttribute?.('data-brand-id');
+        if (brandId) {
+          const associatedRadio = /** @type {HTMLElement | null} */ (
+            brandGrid.querySelector?.(`#device-brand-radio-${brandId}`) || labelEl
+          );
+          handleBrandOptionClick(brandId, associatedRadio);
+        }
+      });
+      brandGrid.addEventListener('change', (ev) => {
+        const targetEl = /** @type {Element | null} */ (ev?.target || null);
+        const radioEl = /** @type {HTMLInputElement | null} */ (
+          targetEl?.closest?.('.brand-radio') || null
+        );
+        if (radioEl) {
+          handleBrandRadioChange(radioEl);
+        }
+      });
+    }
+
+    const frag =
+      typeof document.createDocumentFragment === 'function'
+        ? document.createDocumentFragment()
+        : null;
+    const targetParent = frag || brandGrid;
 
     brands.forEach((brand) => {
       const displayLabel = getBrandDisplayLabel(brand);
@@ -468,7 +529,7 @@ export function createDevicePanelController({ deviceService, state }) {
       label.setAttribute('for', radioId);
       label.setAttribute('data-brand-id', brand.id);
       if (isSelected) {
-        label.classList.add('is-active');
+        label.classList?.add?.('is-active');
       }
 
       const checkIcon = createEl('span', 'brand-option-check', '✓');
@@ -478,160 +539,118 @@ export function createDevicePanelController({ deviceService, state }) {
       label.appendChild(checkIcon);
       label.appendChild(textSpan);
 
-      // E3, E13, E15: distingue interação por ponteiro (clique/toque) de navegação por setas no teclado
-      const markPointerInteraction = () => {
-        lastInteractionWasPointer = true;
-      };
-      label.addEventListener('pointerdown', markPointerInteraction);
-      label.addEventListener('mousedown', markPointerInteraction);
-      label.addEventListener('touchstart', markPointerInteraction, { passive: true });
-
-      radio.addEventListener('keydown', (ev) => {
-        if (
-          ev.key === 'ArrowLeft' ||
-          ev.key === 'ArrowRight' ||
-          ev.key === 'ArrowUp' ||
-          ev.key === 'ArrowDown' ||
-          ev.key === ' ' ||
-          ev.key === 'Spacebar'
-        ) {
-          lastInteractionWasPointer = false;
-        }
-      });
-
-      radio.addEventListener('click', (ev) => {
-        if (typeof ev.detail === 'number' && ev.detail > 0) {
-          lastInteractionWasPointer = true;
-        }
-      });
-
-      label.addEventListener('click', () => {
-        // Caso o usuário clique novamente na marca que já estava selecionada, move o foco para a caixa
-        if (state.selectedBrandId === brand.id) {
-          const inputEl = /** @type {HTMLInputElement | null} */ (
-            document.getElementById('deviceQueryInput')
-          );
-          if (inputEl && typeof inputEl.focus === 'function') {
-            inputEl.focus();
-          }
-        }
-      });
-
-      radio.addEventListener('change', () => {
-        if (radio.checked) {
-          const shouldFocus = lastInteractionWasPointer;
-          lastInteractionWasPointer = false;
-          selectBrand(brand.id, { focusInput: shouldFocus, preserveInput: false });
-        }
-      });
+      if (!useDelegation) {
+        label.addEventListener('pointerdown', markPointerInteraction);
+        label.addEventListener('mousedown', markPointerInteraction);
+        label.addEventListener('touchstart', markPointerInteraction, { passive: true });
+        radio.addEventListener('keydown', (ev) => handleBrandRadioKeyDown(ev, radio));
+        radio.addEventListener('click', (ev) => {
+          ev?.stopPropagation?.();
+          handleBrandRadioClick(ev);
+        });
+        label.addEventListener('click', (ev) => {
+          ev?.stopPropagation?.();
+          handleBrandOptionClick(brand.id, radio);
+        });
+        radio.addEventListener('change', () => handleBrandRadioChange(radio));
+      }
 
       cell.appendChild(radio);
       cell.appendChild(label);
-      brandGrid.appendChild(cell);
+      targetParent.appendChild(cell);
     });
 
-    // Vincula listener de digitação em tempo real e tecla Escape na Etapa 2
-    const inputEl = /** @type {HTMLInputElement | null} */ (
-      document.getElementById('deviceQueryInput')
-    );
-    if (inputEl && !inputEl.dataset.liveBound) {
-      inputEl.dataset.liveBound = 'true';
-      inputEl.addEventListener('input', () => {
-        if (!state.selectedBrandId) {
-          const inferred = inferBrandIdFromText(inputEl.value) || 'samsung';
-          selectBrand(inferred, { focusInput: false, preserveInput: true });
-        }
-        renderLiveSuggestions(inputEl.value);
-        syncGoogleFallbackLink(inputEl.value, { highlightAsAction: false });
-      });
-      inputEl.addEventListener('keydown', closeSuggestionsOnEscape);
+    if (frag) {
+      brandGrid.appendChild(frag);
     }
-
-    const suggestionsBox = document.getElementById('deviceSuggestionsBox');
-    if (suggestionsBox && suggestionsBox.dataset && !suggestionsBox.dataset.escBound) {
-      suggestionsBox.dataset.escBound = 'true';
-      suggestionsBox.addEventListener('keydown', closeSuggestionsOnEscape);
-    }
-    syncGoogleFallbackLink(inputEl ? inputEl.value : '', { highlightAsAction: false });
   }
 
   async function handleDeviceLookup(rawQuery, options = {}) {
-    const seq = ++state.deviceLookupSeq;
-    const trimmed = String(rawQuery || '').trim();
-    const effectiveBrandId =
-      options.brandId || state.selectedBrandId || inferBrandIdFromText(trimmed);
-
-    if (effectiveBrandId && effectiveBrandId !== state.selectedBrandId) {
-      selectBrand(effectiveBrandId, { focusInput: false, preserveInput: true });
+    if (activeLookupAbortController) {
+      activeLookupAbortController.abort();
+      activeLookupAbortController = null;
     }
 
-    const btn = /** @type {HTMLButtonElement | null} */ (
-      document.getElementById('deviceSearchBtn')
-    );
+    const abortController =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    activeLookupAbortController = abortController;
+    const seq = ++state.deviceLookupSeq;
+
+    const trimmed = String(rawQuery || '').trim();
+    const effectiveBrandId =
+      options.brandId || state.selectedBrandId || inferBrandIdFromText(trimmed) || 'samsung';
+
+    if (effectiveBrandId && effectiveBrandId !== state.selectedBrandId) {
+      selectBrand(effectiveBrandId, {
+        focusInput: false,
+        preserveInput: true,
+        openDialog: false
+      });
+    }
 
     if (trimmed) {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Consultando...';
-      }
-      syncGoogleFallbackLink(trimmed, { highlightAsAction: false });
-      showDeviceFeedback('info', `Consultando especificações de "${trimmed}"...`);
+      modelDialog?.setBusy?.(true, trimmed);
     }
 
     let lookup;
     try {
       lookup = await deviceService.lookupDevice(rawQuery, {
-        brandId: effectiveBrandId
+        brandId: effectiveBrandId,
+        signal: abortController?.signal || null
       });
-    } catch {
+    } catch (err) {
+      if (
+        (err && typeof err === 'object' && err.name === 'AbortError') ||
+        abortController?.signal?.aborted ||
+        seq !== state.deviceLookupSeq
+      ) {
+        return { status: 'aborted', device: null, origin: 'aborted', message: null };
+      }
       lookup = {
         status: 'error',
         device: null,
         origin: 'online',
         message: 'Não foi possível consultar agora.'
       };
+    } finally {
+      if (activeLookupAbortController === abortController) {
+        activeLookupAbortController = null;
+      }
     }
-    if (seq !== state.deviceLookupSeq) return;
 
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Consultar';
+    if (abortController?.signal?.aborted || seq !== state.deviceLookupSeq) {
+      return { status: 'aborted', device: null, origin: 'aborted', message: null };
     }
 
     if (lookup.status === 'found' && lookup.device) {
+      const wasDialogOpen = Boolean(modelDialog?.isOpen?.());
       state.selectedDevice = lookup.device;
-      hideDeviceFeedback();
-      syncGoogleFallbackLink(trimmed, { highlightAsAction: false });
-      renderDeviceComparisonPanel(lookup.device, state.lastResult);
-      return;
+      modelDialog?.applyLookupOutcome?.(lookup, trimmed);
+      renderResult(lookup.device, state.lastResult);
+
+      if (wasDialogOpen) {
+        const changeBtn = document.getElementById('changeDeviceModelBtn');
+        if (changeBtn && typeof changeBtn.focus === 'function') {
+          try {
+            changeBtn.focus({ preventScroll: true });
+          } catch {
+            changeBtn.focus();
+          }
+        }
+      }
+      return lookup;
     }
 
-    state.selectedDevice = null;
-    const panel = document.getElementById('deviceResultPanel');
-    if (panel) panel.classList.add('hidden');
-
-    if (lookup.status === 'empty' || !trimmed) {
-      syncGoogleFallbackLink('', { highlightAsAction: false });
-      showDeviceFeedback('warning', lookup.message || 'Informe o modelo do aparelho.');
-      return;
-    }
-
-    syncGoogleFallbackLink(trimmed, { highlightAsAction: true });
-
-    if (lookup.status === 'error') {
-      showDeviceFeedback('danger', 'Não foi possível consultar agora.');
-      return;
-    }
-
-    showDeviceFeedback(
-      'warning',
-      `Não encontramos “${trimmed}” nas fontes consultadas.`
-    );
+    clearResultPanel();
+    modelDialog?.applyLookupOutcome?.(lookup, trimmed);
+    return lookup;
   }
 
   return {
     handleDeviceLookup,
     renderBrandCards,
-    selectBrand
+    selectBrand,
+    renderResult,
+    cancelPendingLookup
   };
 }

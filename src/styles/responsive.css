@@ -165,28 +165,30 @@
 @media (min-width: 960px) {
   body:not(.is-embed) .app-shell {
     min-height: 100vh;
+    max-width: 1120px;
+    padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    gap: var(--sp-4);
   }
 
   body:not(.is-embed) .app-footer {
     margin-top: auto;
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .app-shell {
-    max-width: 1120px;
-    padding: var(--sp-5) var(--sp-6) var(--sp-6);
-    gap: var(--sp-4);
-  }
-
-  body[data-ui-mode='simple']:not(.is-embed) .topbar {
+  body:not(.is-embed) .topbar {
     padding-bottom: var(--sp-3);
     border-bottom: 1px solid var(--line);
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .topbar h1 {
+  body:not(.is-embed) .topbar h1 {
     font-size: 2rem;
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .route-status-bar {
+  body:not(.is-embed) .badge-pro {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  body:not(.is-embed) .route-status-bar {
     padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-item);
     background-color: var(--glass-bg-crisp);
@@ -274,22 +276,21 @@
 }
 
 @media (min-width: 1440px) and (min-height: 820px) {
-  body[data-ui-mode='simple']:not(.is-embed) .app-shell,
-  body[data-ui-mode='advanced']:not(.is-embed) .app-shell {
+  body:not(.is-embed) .app-shell {
     max-width: 1340px;
     padding: var(--sp-6) var(--sp-7) var(--sp-6);
     gap: var(--sp-5);
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .topbar {
+  body:not(.is-embed) .topbar {
     padding-bottom: var(--sp-4);
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .topbar h1 {
+  body:not(.is-embed) .topbar h1 {
     font-size: 2.35rem;
   }
 
-  body[data-ui-mode='simple']:not(.is-embed) .route-status-bar {
+  body:not(.is-embed) .route-status-bar {
     padding: var(--sp-2) var(--sp-5);
   }
 
@@ -372,10 +373,6 @@
 
   .topbar {
     gap: var(--sp-2);
-    padding-bottom: var(--sp-2);
-  }
-
-  body[data-ui-mode='simple'] .topbar {
     padding-bottom: 0;
   }
 
@@ -388,39 +385,11 @@
     display: none;
   }
 
-  body[data-ui-mode='advanced'] .topbar-right {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--sp-2);
-  }
-
-  body[data-ui-mode='advanced'] .mode-switcher {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  body[data-ui-mode='simple'] .mode-btn {
+  .mode-btn {
     padding: var(--sp-2) var(--sp-3);
-  }
-
-  body[data-ui-mode='advanced'] .mode-btn {
-    width: 100%;
-    padding: var(--sp-2) var(--sp-3);
-  }
-
-  .status-pills {
-    width: 100%;
-    justify-content: flex-start;
   }
 
   .route-status-bar {
-    justify-content: space-between;
-  }
-
-  body[data-ui-mode='advanced'] .route-pill-cluster {
-    width: 100%;
     justify-content: space-between;
   }
 

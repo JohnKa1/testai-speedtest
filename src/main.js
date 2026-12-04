@@ -87,6 +87,7 @@ import {
   formatCoherentDeltaMs,
   formatDuration,
   formatLatency,
+  formatPtBrDecimal,
   formatSpeed,
   getCanonicalSpeedMeta,
   resolvePrimaryAndPeakSpeed,
@@ -228,7 +229,8 @@ function syncContractedPlanValue(rawValue, sourceId = '') {
   }
 
   syncContextIndicator();
-  updateSimpleGaugePlanMarker(parsed);
+  const isGaugeIdle = !speedTestService.isRunning() && !state.lastResult;
+  updateSimpleGaugePlanMarker(parsed, { isIdle: isGaugeIdle });
 
   if (state.lastResult) {
     const dlInfo = resolvePrimaryAndPeakSpeed(
@@ -263,13 +265,27 @@ function ensureDevicePanelLoaded() {
   if (!devicePanelLoadPromise) {
     devicePanelLoadPromise = Promise.all([
       import('./services/device-specs.service.js'),
+      import('./ui/device-model-dialog.js'),
       import('./ui/device-panel.js')
     ])
-      .then(([{ DeviceSpecsService }, { createDevicePanelController, renderDeviceComparisonPanel }]) => {
+      .then(([{ DeviceSpecsService }, { createDeviceModelDialog }, { createDevicePanelController }]) => {
         const deviceService = new DeviceSpecsService();
-        const devicePanel = createDevicePanelController({ deviceService, state });
+        /** @type {any} */
+        let devicePanel = null;
+        const modelDialog = createDeviceModelDialog({
+          sheetManager: state.routeServerController?.getSheetManager?.() || null,
+          getSuggestions: (brandId, rawInput, limit) =>
+            deviceService.getBrandSuggestions(brandId, rawInput, limit),
+          onSubmit: (rawQuery, opts) => devicePanel?.handleDeviceLookup?.(rawQuery, opts)
+        });
+        devicePanel = createDevicePanelController({ deviceService, state, modelDialog });
         devicePanel.renderBrandCards();
-        devicePanelModule = { devicePanel, renderDeviceComparisonPanel };
+        deviceService.scheduleCatalogWarmup?.();
+        devicePanelModule = {
+          devicePanel,
+          renderDeviceComparisonPanel: (device, lastResult) =>
+            devicePanel.renderResult(device, lastResult)
+        };
         return devicePanelModule;
       })
       .catch((err) => {
@@ -450,12 +466,7 @@ function applyRuntimeBranding(
     if (serverEl.dataset) {
       serverEl.dataset.route = activeRoute;
     }
-    if (config.serverLabel && config.serverLabel !== DEFAULT_RUNTIME_CONFIG.serverLabel) {
-      serverEl.textContent = config.serverLabel;
-      serverEl.classList.remove('adv-only');
-    } else {
-      serverEl.textContent = config.serverLabel || DEFAULT_RUNTIME_CONFIG.serverLabel;
-    }
+    serverEl.textContent = config.serverLabel || DEFAULT_RUNTIME_CONFIG.serverLabel;
   }
 }
 
@@ -656,7 +667,7 @@ function syncActiveLiveSpeedUI(formatted, mbps, phase) {
       resolveGaugeScaleMax(state.contractedMbps)
     );
   } else {
-    setText('currentSpeed', formatted);
+    setText('currentSpeed', formatPtBrDecimal(formatted));
   }
 }
 
@@ -768,6 +779,7 @@ const speedTestService = new SpeedTestService({
     state.lastRenderedSpeedText = '';
     state.backgroundedDuringRun = false;
     resetTelemetryUI(profile.label);
+    updateSimpleGaugePlanMarker(state.contractedMbps, { isIdle: false });
     resetDiagnosticsAndTechnicalUI();
     resetPracticalCapabilitiesPanel();
     updateSimpleStabilityCardUI(null, null);
@@ -807,6 +819,7 @@ const speedTestService = new SpeedTestService({
     updateSimpleStabilityCardUI(null, null);
     setAllTelemetryEmpty(false);
     updateSimpleGauge(0, 'idle', resolveGaugeScaleMax(state.contractedMbps));
+    updateSimpleGaugePlanMarker(state.contractedMbps, { isIdle: true });
     state.activePhase = 'cancelled';
     setText('phaseLabel', PHASE_LABELS.cancelled);
     setText('simplePhaseLabel', PHASE_LABELS.cancelled);
@@ -849,6 +862,7 @@ const speedTestService = new SpeedTestService({
       resetPracticalCapabilitiesPanel();
       setAllTelemetryEmpty(false);
       updateSimpleGauge(0, 'danger', resolveGaugeScaleMax(state.contractedMbps));
+      updateSimpleGaugePlanMarker(state.contractedMbps, { isIdle: true });
     }
   }
 });
@@ -891,7 +905,7 @@ function applyLiveTelemetryUpdate(payload) {
     }
     if (isNonNegativeNumber(peakDownloadMbps)) {
       setContainerEmpty('avgSpeed', false);
-      setText('avgSpeed', peakDownloadMbps.toFixed(1));
+      setText('avgSpeed', formatPtBrDecimal(peakDownloadMbps.toFixed(1)));
     }
   } else if (phase === 'upload') {
     setText('liveMetricTitle', 'UPLOAD EM TEMPO REAL');
@@ -905,14 +919,14 @@ function applyLiveTelemetryUpdate(payload) {
       const avgUpStr = avgUploadMbps.toFixed(1);
       setContainerEmpty('uploadValue', false);
       setContainerEmpty('simpleUploadVal', false);
-      setText('uploadValue', avgUpStr);
-      setText('simpleUploadVal', avgUpStr.replace('.', ','));
+      setText('uploadValue', formatPtBrDecimal(avgUpStr));
+      setText('simpleUploadVal', formatPtBrDecimal(avgUpStr));
     }
     if (isNonNegativeNumber(peakUploadMbps)) {
       setContainerEmpty('avgSpeed', false);
-      setText('avgSpeed', peakUploadMbps.toFixed(1));
+      setText('avgSpeed', formatPtBrDecimal(peakUploadMbps.toFixed(1)));
       setText('simpleUploadAvg', 'Mbps');
-      setText('uploadPeakMeta', `Mbps · Pico ${peakUploadMbps.toFixed(1)}`);
+      setText('uploadPeakMeta', `Mbps · Pico ${formatPtBrDecimal(peakUploadMbps.toFixed(1))}`);
     }
   } else {
     setText('liveMetricTitle', 'SONDAGEM DE LATÊNCIA');
@@ -922,7 +936,7 @@ function applyLiveTelemetryUpdate(payload) {
 
   setText(
     'avgBreakdown',
-    `↓ ${isNonNegativeNumber(peakDownloadMbps) ? peakDownloadMbps.toFixed(1) : '—'} · ↑ ${isNonNegativeNumber(peakUploadMbps) ? peakUploadMbps.toFixed(1) : '—'} Mbps`
+    `↓ ${isNonNegativeNumber(peakDownloadMbps) ? formatPtBrDecimal(peakDownloadMbps.toFixed(1)) : '—'} · ↑ ${isNonNegativeNumber(peakUploadMbps) ? formatPtBrDecimal(peakUploadMbps.toFixed(1)) : '—'} Mbps`
   );
 
   const m = snapshot.metrics;
@@ -930,8 +944,8 @@ function applyLiveTelemetryUpdate(payload) {
     const upFormatted = formatSpeed(m.upload.value);
     setContainerEmpty('uploadValue', false);
     setContainerEmpty('simpleUploadVal', false);
-    setText('uploadValue', upFormatted);
-    setText('simpleUploadVal', upFormatted.replace('.', ','));
+    setText('uploadValue', formatPtBrDecimal(upFormatted));
+    setText('simpleUploadVal', formatPtBrDecimal(upFormatted));
   }
   if (m.ping.status === METRIC_STATUS.MEASURED) {
     const pingFormatted = formatLatency(m.ping.value);
@@ -942,7 +956,7 @@ function applyLiveTelemetryUpdate(payload) {
   }
   if (m.jitter.status === METRIC_STATUS.MEASURED) {
     setContainerEmpty('jitterValue', false);
-    setText('jitterValue', formatLatency(m.jitter.value, 1));
+    setText('jitterValue', formatPtBrDecimal(formatLatency(m.jitter.value, 1)));
   }
   if (m.downloadLatency.status === METRIC_STATUS.MEASURED) {
     setContainerEmpty('downloadLatencyValue', false);
@@ -1052,6 +1066,7 @@ function handleCompletedResult(result, isPartial = false) {
     isPartial ? 'warning' : diagnosis.severity,
     resolveGaugeScaleMax(activePlanMbps)
   );
+  updateSimpleGaugePlanMarker(activePlanMbps, { isIdle: false });
   updateSimplePlanReferenceUI(dlMeasured ? dlInfo.primary : null, activePlanMbps);
 
   const uploadUnavailable = isPartial && m.upload.status !== METRIC_STATUS.MEASURED;
@@ -1071,20 +1086,20 @@ function handleCompletedResult(result, isPartial = false) {
   setText('phaseLabel', isPartial ? 'Parcial' : 'Concluído');
   setText('liveMetricTitle', speedMeta.downloadTitle);
   setText('uploadMetricLabel', speedMeta.uploadTitle);
-  setText('currentSpeed', dlFinal);
+  setText('currentSpeed', formatPtBrDecimal(dlFinal));
   setUnitVisible('advSpeedUnit', dlMeasured);
-  setText('uploadValue', ulFinal);
+  setText('uploadValue', formatPtBrDecimal(ulFinal));
   let uploadMetaText = 'Mbps';
   if (isCommercial && isNonNegativeNumber(result.stats?.upload?.p50)) {
     uploadMetaText = isNonNegativeNumber(ulInfo.peak)
-      ? `Mbps · P50 ${result.stats.upload.p50.toFixed(1)} · Pico ${ulInfo.peak.toFixed(1)}`
-      : `Mbps · P50 ${result.stats.upload.p50.toFixed(1)}`;
+      ? `Mbps · P50 ${formatPtBrDecimal(result.stats.upload.p50.toFixed(1))} · Pico ${formatPtBrDecimal(ulInfo.peak.toFixed(1))}`
+      : `Mbps · P50 ${formatPtBrDecimal(result.stats.upload.p50.toFixed(1))}`;
   } else if (isNonNegativeNumber(ulInfo.peak)) {
-    uploadMetaText = `Mbps · Pico ${ulInfo.peak.toFixed(1)}`;
+    uploadMetaText = `Mbps · Pico ${formatPtBrDecimal(ulInfo.peak.toFixed(1))}`;
   }
   setText('uploadPeakMeta', uploadMetaText);
   setText('pingValue', pingFinal);
-  setText('jitterValue', formatLatency(m.jitter.value, 1, m.jitter.status));
+  setText('jitterValue', formatPtBrDecimal(formatLatency(m.jitter.value, 1, m.jitter.status)));
   setText('downloadLatencyValue', formatLatency(m.downloadLatency.value, 0, m.downloadLatency.status));
   setText('uploadLatencyValue', formatLatency(m.uploadLatency.value, 0, m.uploadLatency.status));
   updateLoadedJitterUI(m.downloadJitter, m.uploadJitter, false);
@@ -1105,19 +1120,26 @@ function handleCompletedResult(result, isPartial = false) {
 
   setText(
     'avgSpeed',
-    formatSpeed(
-      dlInfo.peak,
-      1,
-      isNonNegativeNumber(dlInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+    formatPtBrDecimal(
+      formatSpeed(
+        dlInfo.peak,
+        1,
+        isNonNegativeNumber(dlInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+      )
     )
   );
   setText(
     'avgBreakdown',
-    `↓ ${formatSpeed(dlInfo.peak, 1, isNonNegativeNumber(dlInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} · ↑ ${formatSpeed(ulInfo.peak, 1, isNonNegativeNumber(ulInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} Mbps`
+    formatPtBrDecimal(
+      `↓ ${formatSpeed(dlInfo.peak, 1, isNonNegativeNumber(dlInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} · ↑ ${formatSpeed(ulInfo.peak, 1, isNonNegativeNumber(ulInfo.peak) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE)} Mbps`
+    )
   );
 
   if (!isPartial) {
-    updateProgressBar(100, `Diagnóstico concluído em ${formatDuration(result.durationMs)}.`);
+    updateProgressBar(
+      100,
+      `Diagnóstico concluído em ${formatPtBrDecimal(formatDuration(result.durationMs))}.`
+    );
   }
 
   setText(
@@ -1218,6 +1240,8 @@ function startMeasurementRun() {
   );
   speedTestService.setRuntimeConfig(effectiveCfg);
 
+  state.routeServerController?.closeAllPopovers?.({ restoreFocus: false });
+
   speedTestService.start(profileId, {
     linkType,
     contractedMbps,
@@ -1312,6 +1336,7 @@ function initApp() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || state.routeServerController?.isOpen?.()) return;
     if (e.key === 'Escape' && speedTestService.isRunning()) {
       speedTestService.cancel();
     }
@@ -1456,10 +1481,16 @@ function initApp() {
 
   const openPopoverFromDetails = (/** @type {'server' | 'ip'} */ kind) => (/** @type {Event} */ e) => {
     e.stopPropagation();
-    state.routeServerController?.openPopover?.(kind, { forceOpen: true, viewportCentered: true });
-    const focusTargetId = kind === 'server' ? 'closeServerPopoverBtn' : 'closeIpPopoverBtn';
-    const focusEl = /** @type {HTMLElement | null} */ (document.getElementById(focusTargetId));
-    focusEl?.focus?.();
+    const triggerEl = /** @type {HTMLElement | null} */ (
+      e.currentTarget ||
+        document.getElementById(
+          kind === 'server' ? 'openServerSelectorFromDetailsBtn' : 'openIpPrivacyFromDetailsBtn'
+        )
+    );
+    state.routeServerController?.openPopover?.(kind, {
+      forceOpen: true,
+      triggerEl
+    });
   };
   document
     .getElementById('openServerSelectorFromDetailsBtn')
@@ -1474,20 +1505,6 @@ function initApp() {
   deviceLookupDisclosure?.addEventListener('toggle', () => {
     if (deviceLookupDisclosure.open) {
       ensureDevicePanelLoaded().catch(() => {});
-    }
-  });
-
-  document.getElementById('deviceSearchForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const queryEl = /** @type {HTMLInputElement | null} */ (
-      document.getElementById('deviceQueryInput')
-    );
-    const raw = queryEl?.value || '';
-    try {
-      const { devicePanel } = await ensureDevicePanelLoaded();
-      devicePanel.handleDeviceLookup(raw);
-    } catch {
-      // noop
     }
   });
 

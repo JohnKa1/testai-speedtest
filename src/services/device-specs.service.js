@@ -745,44 +745,30 @@ export function scopeQueryToBrand(rawQuery, brandId) {
   return cleaned;
 }
 
-function buildBrandCatalog2015To2026() {
-  /** @type {Record<string, Array<{ brandId: string, manufacturer: string, model: string, fullLabel: string, wifiGen: string, has5G: boolean, searchTokens: string[], compactKey: string, priority: number }>>} */
-  const byBrand = {
-    samsung: [],
-    apple: [],
-    motorola: [],
-    xiaomi: [],
-    poco: [],
-    realme: [],
-    infinix: [],
-    outras: []
-  };
+const BRAND_IDS_ORDER = Object.freeze([
+  'samsung',
+  'apple',
+  'motorola',
+  'xiaomi',
+  'poco',
+  'realme',
+  'infinix',
+  'outras'
+]);
 
-  const registerModel = (brandId, querySeed, priority = 50) => {
-    const spec = resolveKnownFamilySpecs(querySeed);
-    if (!spec) return;
-    const list = byBrand[brandId];
-    if (!list) return;
-    if (list.some((item) => item.model.toLowerCase() === spec.model.toLowerCase())) return;
+const SAMSUNG_LEGACY_CODES = Object.freeze([
+  'A01', 'A01 Core', 'A02', 'A02s', 'A03', 'A03s', 'A03 Core', 'A04', 'A04e', 'A04s',
+  'A11', 'A12', 'A13', 'A13 5G', 'A20', 'A20s', 'A21s', 'A22', 'A22 5G', 'A23', 'A23 5G',
+  'A30', 'A30s', 'A31', 'A32', 'A32 5G', 'A33', 'A50', 'A50s', 'A70', 'A80',
+  'M01', 'M02', 'M10', 'M12', 'M13', 'M21s', 'M22', 'M23', 'M30', 'M31', 'M32', 'M33', 'M51', 'M52', 'M53', 'M62',
+  'S10', 'S10e', 'S10 Plus', 'S10 Lite', 'S9', 'S9 Plus', 'S8', 'S8 Plus', 'S7', 'S7 Edge', 'S6', 'S6 Edge',
+  'Note 20', 'Note 20 Ultra', 'Note 10', 'Note 10 Plus', 'Note 10 Lite', 'Note 9', 'Note 8', 'Note 5',
+  'J2 Prime', 'J2 Core', 'J4', 'J4 Core', 'J4 Plus', 'J5', 'J5 Prime', 'J5 Pro', 'J6', 'J6 Plus', 'J7', 'J7 Prime', 'J7 Pro', 'J7 Neo', 'J8'
+]);
 
-    const fullLabel = `${spec.manufacturer} ${spec.model}`;
-    const searchTokens = normalizeTokens(`${spec.manufacturer} ${spec.model}`);
-    const compactKey = searchTokens.join('');
-    list.push({
-      brandId,
-      manufacturer: spec.manufacturer,
-      model: spec.model,
-      fullLabel,
-      wifiGen: spec.wifi.generation,
-      has5G: Boolean(spec.cellular.has5G),
-      searchTokens,
-      compactKey,
-      priority
-    });
-  };
-
+const BRAND_SEED_GETTERS = {
   // 1. APPLE (2015–2026: iPhone 6s ao 17 Pro Max, SE, XR, XS, iPad)
-  const iphoneSeeds = [
+  apple: () => [
     ['iPhone 16', 100], ['iPhone 16 Plus', 98], ['iPhone 16 Pro', 99], ['iPhone 16 Pro Max', 100], ['iPhone 16e', 96],
     ['iPhone 15', 97], ['iPhone 15 Plus', 95], ['iPhone 15 Pro', 96], ['iPhone 15 Pro Max', 98],
     ['iPhone 14', 94], ['iPhone 14 Plus', 91], ['iPhone 14 Pro', 93], ['iPhone 14 Pro Max', 95],
@@ -795,11 +781,9 @@ function buildBrandCatalog2015To2026() {
     ['iPhone 6s', 72], ['iPhone 6s Plus', 73],
     ['iPhone 17', 92], ['iPhone 17 Air', 90], ['iPhone 17 Pro', 92], ['iPhone 17 Pro Max', 93],
     ['iPad 10', 80], ['iPad Air 6', 82], ['iPad Pro 11', 84], ['iPad Mini 7', 79]
-  ];
-  for (const [seed, prio] of iphoneSeeds) registerModel('apple', seed, Number(prio));
-
+  ],
   // 2. SAMSUNG (2015–2026: Galaxy S6..S26, A01..A80, M01..M62, Z Flip/Fold 1..7, Note 5..20, J1..J8)
-  const samsungFeatured = [
+  samsung: () => [
     ['Galaxy A06', 100], ['Galaxy A06 5G', 95], ['Galaxy A15', 99], ['Galaxy A15 5G', 99],
     ['Galaxy A16', 97], ['Galaxy A16 5G', 98], ['Galaxy A05', 95], ['Galaxy A05s', 96],
     ['Galaxy A25', 96], ['Galaxy A26', 94], ['Galaxy A35', 98], ['Galaxy A36', 95],
@@ -815,24 +799,11 @@ function buildBrandCatalog2015To2026() {
     ['Galaxy S20', 86], ['Galaxy S20 Plus', 85], ['Galaxy S20 Ultra', 87], ['Galaxy S20 FE', 94],
     ['Galaxy Z Flip 6', 95], ['Galaxy Z Fold 6', 95], ['Galaxy Z Flip 5', 93], ['Galaxy Z Fold 5', 93],
     ['Galaxy Z Flip 4', 89], ['Galaxy Z Fold 4', 89], ['Galaxy Z Flip 3', 86], ['Galaxy Z Fold 3', 86],
-    ['Galaxy M55', 93], ['Galaxy M54', 94], ['Galaxy M35', 92], ['Galaxy M34', 92], ['Galaxy M15', 91], ['Galaxy M14', 91]
-  ];
-  for (const [seed, prio] of samsungFeatured) registerModel('samsung', seed, Number(prio));
-
-  for (const aCode of [
-    'A01', 'A01 Core', 'A02', 'A02s', 'A03', 'A03s', 'A03 Core', 'A04', 'A04e', 'A04s',
-    'A11', 'A12', 'A13', 'A13 5G', 'A20', 'A20s', 'A21s', 'A22', 'A22 5G', 'A23', 'A23 5G',
-    'A30', 'A30s', 'A31', 'A32', 'A32 5G', 'A33', 'A50', 'A50s', 'A70', 'A80',
-    'M01', 'M02', 'M10', 'M12', 'M13', 'M21s', 'M22', 'M23', 'M30', 'M31', 'M32', 'M33', 'M51', 'M52', 'M53', 'M62',
-    'S10', 'S10e', 'S10 Plus', 'S10 Lite', 'S9', 'S9 Plus', 'S8', 'S8 Plus', 'S7', 'S7 Edge', 'S6', 'S6 Edge',
-    'Note 20', 'Note 20 Ultra', 'Note 10', 'Note 10 Plus', 'Note 10 Lite', 'Note 9', 'Note 8', 'Note 5',
-    'J2 Prime', 'J2 Core', 'J4', 'J4 Core', 'J4 Plus', 'J5', 'J5 Prime', 'J5 Pro', 'J6', 'J6 Plus', 'J7', 'J7 Prime', 'J7 Pro', 'J7 Neo', 'J8'
-  ]) {
-    registerModel('samsung', `Galaxy ${aCode}`, 75);
-  }
-
+    ['Galaxy M55', 93], ['Galaxy M54', 94], ['Galaxy M35', 92], ['Galaxy M34', 92], ['Galaxy M15', 91], ['Galaxy M14', 91],
+    ...SAMSUNG_LEGACY_CODES.map((aCode) => [`Galaxy ${aCode}`, 75])
+  ],
   // 3. MOTOROLA (2015–2026: Moto G3..G200, Moto E2..E40, Edge 20..60, Razr 40..60)
-  const motoSeeds = [
+  motorola: () => [
     ['Moto G84', 100], ['Moto G85', 99], ['Moto G54', 100], ['Moto G55', 97],
     ['Moto G34', 98], ['Moto G35', 97], ['Moto G24', 98], ['Moto G24 Power', 95],
     ['Moto G14', 94], ['Moto G15', 93], ['Moto G04', 95], ['Moto G04s', 96], ['Moto G05', 93],
@@ -851,11 +822,9 @@ function buildBrandCatalog2015To2026() {
     ['Moto G6', 78], ['Moto G6 Play', 79], ['Moto G6 Plus', 79],
     ['Moto G5', 75], ['Moto G5 Plus', 76], ['Moto G5s', 75], ['Moto G5s Plus', 76], ['Moto G4', 73], ['Moto G4 Plus', 74], ['Moto G3', 71],
     ['Moto E7', 84], ['Moto E7 Plus', 84], ['Moto E7 Power', 84], ['Moto E6s', 80], ['Moto E6i', 79], ['Moto E6 Plus', 80], ['Moto E5', 75], ['Moto E4', 73]
-  ];
-  for (const [seed, prio] of motoSeeds) registerModel('motorola', seed, Number(prio));
-
+  ],
   // 4. XIAOMI / REDMI (2015–2026: Redmi Note 5..14 Pro+, Redmi 6..14C, Redmi A1..A4, Xiaomi 11..15)
-  const xiaomiSeeds = [
+  xiaomi: () => [
     ['Redmi Note 13', 100], ['Redmi Note 13 5G', 98], ['Redmi Note 13 Pro', 99], ['Redmi Note 13 Pro 5G', 100], ['Redmi Note 13 Pro Plus', 99],
     ['Redmi Note 14', 97], ['Redmi Note 14 5G', 96], ['Redmi Note 14 Pro', 97], ['Redmi Note 14 Pro 5G', 98], ['Redmi Note 14 Pro Plus', 98],
     ['Redmi 13C', 100], ['Redmi 14C', 98], ['Redmi 12C', 95], ['Redmi 13', 94], ['Redmi 12', 95], ['Redmi 12 5G', 93],
@@ -871,22 +840,18 @@ function buildBrandCatalog2015To2026() {
     ['Xiaomi 13', 94], ['Xiaomi 13 Pro', 93], ['Xiaomi 13 Ultra', 94], ['Xiaomi 13T', 93], ['Xiaomi 13T Pro', 94], ['Xiaomi 13 Lite', 90],
     ['Xiaomi 12', 90], ['Xiaomi 12 Pro', 89], ['Xiaomi 12T', 90], ['Xiaomi 12T Pro', 91], ['Xiaomi 12 Lite', 88],
     ['Xiaomi 11T', 88], ['Xiaomi 11T Pro', 89], ['Mi 11', 87], ['Mi 10', 84], ['Mi 9', 82], ['Mi 8', 79]
-  ];
-  for (const [seed, prio] of xiaomiSeeds) registerModel('xiaomi', seed, Number(prio));
-
+  ],
   // 5. POCO (2018–2026: Poco X, F, M, C)
-  const pocoSeeds = [
+  poco: () => [
     ['Poco X6 Pro', 100], ['Poco X6', 99], ['Poco X6 Neo', 93],
     ['Poco X7 Pro', 98], ['Poco X7', 97],
     ['Poco F6', 99], ['Poco F6 Pro', 99], ['Poco F5', 96], ['Poco F5 Pro', 95], ['Poco F4', 91], ['Poco F4 GT', 90], ['Poco F3', 92],
     ['Poco X5 Pro', 96], ['Poco X5', 95], ['Poco X4 Pro', 92], ['Poco X4 GT', 90], ['Poco X3 Pro', 95], ['Poco X3', 92], ['Poco X3 GT', 89],
     ['Poco M6 Pro', 96], ['Poco M6', 94], ['Poco M5', 90], ['Poco M5s', 91], ['Poco M4 Pro', 89], ['Poco M3', 87],
     ['Poco C65', 97], ['Poco C75', 96], ['Poco C55', 90], ['Poco C50', 85], ['Poco C40', 86]
-  ];
-  for (const [seed, prio] of pocoSeeds) registerModel('poco', seed, Number(prio));
-
+  ],
   // 6. REALME (2018–2026: Realme C, Série Numerada, Note, GT)
-  const realmeSeeds = [
+  realme: () => [
     ['Realme C67', 100], ['Realme C55', 99], ['Realme C53', 97], ['Realme C65', 96], ['Realme C63', 95], ['Realme C61', 94], ['Realme C75', 95],
     ['Realme C51', 92], ['Realme C35', 91], ['Realme C33', 89], ['Realme C30', 86], ['Realme C25', 84], ['Realme C21Y', 84], ['Realme C11', 83],
     ['Realme Note 50', 96], ['Realme Note 60', 95],
@@ -894,40 +859,136 @@ function buildBrandCatalog2015To2026() {
     ['Realme 13 Pro Plus', 97], ['Realme 13 Pro', 96], ['Realme 13', 94],
     ['Realme 11 Pro Plus', 96], ['Realme 11 Pro', 95], ['Realme 11', 93], ['Realme 10', 90], ['Realme 9 Pro', 88], ['Realme 8', 85], ['Realme 7', 82],
     ['Realme GT 6', 97], ['Realme GT 2 Pro', 91], ['Realme GT Neo 3', 90]
-  ];
-  for (const [seed, prio] of realmeSeeds) registerModel('realme', seed, Number(prio));
-
+  ],
   // 7. INFINIX (2018–2026: Hot, Note, Smart, GT, Zero)
-  const infinixSeeds = [
+  infinix: () => [
     ['Infinix Hot 40 Pro', 100], ['Infinix Hot 40', 98], ['Infinix Hot 50 Pro', 97], ['Infinix Hot 50', 96],
     ['Infinix Hot 30', 97], ['Infinix Hot 30 Play', 94], ['Infinix Hot 20', 92], ['Infinix Hot 11', 90],
     ['Infinix Note 40 Pro', 98], ['Infinix Note 40', 97], ['Infinix Note 30', 96], ['Infinix Note 30 Pro', 96], ['Infinix Note 12', 91],
     ['Infinix Smart 8', 95], ['Infinix Smart 8 Pro', 94], ['Infinix Smart 7', 91], ['Infinix Smart 9', 93],
     ['Infinix GT 20 Pro', 97], ['Infinix GT 10 Pro', 95], ['Infinix Zero 30', 94], ['Infinix Zero 40', 94]
-  ];
-  for (const [seed, prio] of infinixSeeds) registerModel('infinix', seed, Number(prio));
-
+  ],
   // 8. OUTRAS (Asus Zenfone/ROG, Google Pixel, OnePlus, Honor, Oppo)
-  const outrasSeeds = [
+  outras: () => [
     ['Asus Zenfone 10', 100], ['Asus Zenfone 11 Ultra', 98], ['Asus Zenfone 9', 96], ['Asus Zenfone 8', 91],
     ['Asus ROG Phone 8 Pro', 98], ['Asus ROG Phone 7', 95], ['Asus ROG Phone 6', 93],
     ['Google Pixel 9 Pro', 99], ['Google Pixel 9', 98], ['Google Pixel 8 Pro', 97], ['Google Pixel 8', 96], ['Google Pixel 8a', 95], ['Google Pixel 7 Pro', 93], ['Google Pixel 7', 92], ['Google Pixel 6', 89],
     ['OnePlus 12', 98], ['OnePlus 13', 97], ['OnePlus 11', 94], ['OnePlus Nord 3', 92], ['OnePlus Nord CE 3', 90],
     ['Honor Magic 6 Pro', 95], ['Honor Magic 6 Lite', 94], ['Honor X8b', 92], ['Honor 90', 91],
     ['Oppo Reno 11', 94], ['Oppo Reno 12 Pro', 95], ['Oppo Find X7', 92]
-  ];
-  for (const [seed, prio] of outrasSeeds) registerModel('outras', seed, Number(prio));
+  ]
+};
 
-  return byBrand;
+/** @type {Map<string, Array<{ brandId: string, manufacturer: string, model: string, modelLower: string, fullLabel: string, wifiGen: string, has5G: boolean, searchTokens: string[], searchTokenSet: Set<string>, compactKey: string, priority: number }>>} */
+const brandCatalogByBrand = new Map();
+
+function buildSingleBrandCatalog(brandId) {
+  const getter = BRAND_SEED_GETTERS[brandId];
+  if (typeof getter !== 'function') return [];
+
+  const list = [];
+  const seenModels = new Set();
+
+  for (const [querySeed, priority = 50] of getter()) {
+    const spec = resolveKnownFamilySpecs(String(querySeed));
+    if (!spec) continue;
+    const modelLower = spec.model.toLowerCase();
+    if (seenModels.has(modelLower)) continue;
+    seenModels.add(modelLower);
+
+    const fullLabel = `${spec.manufacturer} ${spec.model}`;
+    const searchTokens = normalizeTokens(fullLabel);
+    list.push({
+      brandId,
+      manufacturer: spec.manufacturer,
+      model: spec.model,
+      modelLower,
+      fullLabel,
+      wifiGen: spec.wifi.generation,
+      has5G: Boolean(spec.cellular.has5G),
+      searchTokens,
+      searchTokenSet: new Set(searchTokens),
+      compactKey: searchTokens.join(''),
+      priority: Number(priority)
+    });
+  }
+
+  return list;
 }
 
-let brandCatalogCache = null;
-
-function getBrandCatalog() {
-  if (!brandCatalogCache) {
-    brandCatalogCache = buildBrandCatalog2015To2026();
+/**
+ * Constrói sob demanda e mantém em cache o catálogo curado de uma única marca.
+ *
+ * @param {string} brandId
+ */
+export function warmBrandCatalog(brandId) {
+  const normalizedId = String(brandId || '').toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(BRAND_SEED_GETTERS, normalizedId)) {
+    return [];
   }
-  return brandCatalogCache;
+  if (!brandCatalogByBrand.has(normalizedId)) {
+    brandCatalogByBrand.set(normalizedId, buildSingleBrandCatalog(normalizedId));
+  }
+  return brandCatalogByBrand.get(normalizedId) || [];
+}
+
+/**
+ * Pré-aquece as marcas restantes uma por fatia ociosa fora do caminho crítico de digitação.
+ *
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {() => void}
+ */
+export function scheduleCatalogWarmup(options = {}) {
+  const win = typeof globalThis.window !== 'undefined' ? globalThis.window : undefined;
+  if (!win || typeof win.requestAnimationFrame !== 'function') {
+    return () => {};
+  }
+
+  const pendingBrands = BRAND_IDS_ORDER.filter((id) => !brandCatalogByBrand.has(id));
+  if (pendingBrands.length === 0) {
+    return () => {};
+  }
+
+  let cancelled = false;
+  let idleHandle = null;
+  let timerHandle = null;
+  const idleTimeout = typeof options.timeoutMs === 'number' ? options.timeoutMs : 600;
+
+  const scheduleNext = () => {
+    if (cancelled || pendingBrands.length === 0) return;
+    if (typeof win.requestIdleCallback === 'function') {
+      idleHandle = win.requestIdleCallback(runSlice, { timeout: idleTimeout });
+    } else if (typeof win.setTimeout === 'function') {
+      timerHandle = win.setTimeout(runSlice, 16);
+    }
+  };
+
+  const runSlice = () => {
+    idleHandle = null;
+    timerHandle = null;
+    if (cancelled || pendingBrands.length === 0) return;
+    const nextBrand = pendingBrands.shift();
+    if (nextBrand) {
+      warmBrandCatalog(nextBrand);
+    }
+    if (pendingBrands.length > 0) {
+      scheduleNext();
+    }
+  };
+
+  scheduleNext();
+
+  return () => {
+    cancelled = true;
+    if (idleHandle !== null && typeof win.cancelIdleCallback === 'function') {
+      win.cancelIdleCallback(idleHandle);
+      idleHandle = null;
+    }
+    if (timerHandle !== null && typeof win.clearTimeout === 'function') {
+      win.clearTimeout(timerHandle);
+      timerHandle = null;
+    }
+  };
 }
 
 /**
@@ -963,10 +1024,11 @@ function isApproxTokenMatch(queryTok, targetTok) {
  * Retorna sugestões instantâneas coerentes (2015–2026) conforme as teclas digitadas dentro da marca selecionada.
  */
 export function getBrandModelSuggestions(brandId, rawInput = '', limit = 10) {
-  const catalogByBrand = getBrandCatalog();
-  const brandEntries = brandId && catalogByBrand[brandId]
-    ? catalogByBrand[brandId]
-    : Object.values(catalogByBrand).flat();
+  const normalizedBrandId = String(brandId || '').toLowerCase();
+  const brandEntries =
+    normalizedBrandId && Object.prototype.hasOwnProperty.call(BRAND_SEED_GETTERS, normalizedBrandId)
+      ? warmBrandCatalog(normalizedBrandId)
+      : BRAND_IDS_ORDER.flatMap((id) => warmBrandCatalog(id));
 
   const cleaned = sanitizeDeviceQuery(rawInput);
   if (!cleaned) {
@@ -996,7 +1058,7 @@ export function getBrandModelSuggestions(brandId, rawInput = '', limit = 10) {
     let matchedCount = 0;
 
     for (const qt of effectiveTokens) {
-      if (item.searchTokens.includes(qt)) {
+      if (item.searchTokenSet.has(qt)) {
         score += 25;
         matchedCount++;
       } else if (item.searchTokens.some((st) => st.startsWith(qt))) {
@@ -1020,7 +1082,11 @@ export function getBrandModelSuggestions(brandId, rawInput = '', limit = 10) {
       // Exige que todos os tokens significativos batam (ou prefixo do último token sendo digitado)
       const allButLastMatched = effectiveTokens
         .slice(0, -1)
-        .every((qt) => item.searchTokens.includes(qt) || (!/\d/.test(qt) && item.searchTokens.some((st) => isApproxTokenMatch(qt, st))));
+        .every(
+          (qt) =>
+            item.searchTokenSet.has(qt) ||
+            (!/\d/.test(qt) && item.searchTokens.some((st) => isApproxTokenMatch(qt, st)))
+        );
       const lastTok = effectiveTokens[effectiveTokens.length - 1];
       const lastPrefixMatched = item.searchTokens.some((st) => st.startsWith(lastTok));
       if (!allButLastMatched || !lastPrefixMatched) {
@@ -1033,7 +1099,7 @@ export function getBrandModelSuggestions(brandId, rawInput = '', limit = 10) {
     // Prioriza quando o código numérico principal é exatamente o mesmo (ex.: digitar "15" traz todos os iPhone 15 antes de outros)
     const userNumberTokens = effectiveTokens.filter((t) => /\d/.test(t));
     if (userNumberTokens.length > 0) {
-      const exactNumMatches = userNumberTokens.filter((nt) => item.searchTokens.includes(nt)).length;
+      const exactNumMatches = userNumberTokens.filter((nt) => item.searchTokenSet.has(nt)).length;
       score += exactNumMatches * 30;
     }
 
@@ -1041,28 +1107,37 @@ export function getBrandModelSuggestions(brandId, rawInput = '', limit = 10) {
     scored.push({ item, score });
   }
 
-  // Se o usuário digitou um modelo válido 2015–2026 que ainda não estava pré-listado nos cards, sintetiza e inclui no topo
-  const dynamicSpec = resolveKnownFamilySpecs(scoped);
-  if (dynamicSpec && !isPre2015DeviceQuery(`${dynamicSpec.manufacturer} ${dynamicSpec.model}`)) {
-    const alreadyInScored = scored.some(
-      (s) => s.item.model.toLowerCase() === dynamicSpec.model.toLowerCase()
-    );
-    if (!alreadyInScored) {
-      const searchTokens = normalizeTokens(`${dynamicSpec.manufacturer} ${dynamicSpec.model}`);
-      scored.unshift({
-        item: {
-          brandId: brandId || 'outras',
-          manufacturer: dynamicSpec.manufacturer,
-          model: dynamicSpec.model,
-          fullLabel: `${dynamicSpec.manufacturer} ${dynamicSpec.model}`,
-          wifiGen: dynamicSpec.wifi.generation,
-          has5G: Boolean(dynamicSpec.cellular.has5G),
-          searchTokens,
-          compactKey: searchTokens.join(''),
-          priority: 110
-        },
-        score: 999
-      });
+  const hasExactCatalogHit =
+    effectiveTokens.length > 0 &&
+    scored.some((entry) => effectiveTokens.every((qt) => entry.item.searchTokenSet.has(qt)));
+
+  // Se o usuário digitou um modelo válido 2015–2026 sem hit exato nos cards, sintetiza e inclui no topo
+  if (!hasExactCatalogHit) {
+    const dynamicSpec = resolveKnownFamilySpecs(scoped);
+    if (dynamicSpec && !isPre2015DeviceQuery(`${dynamicSpec.manufacturer} ${dynamicSpec.model}`)) {
+      const dynamicModelLower = dynamicSpec.model.toLowerCase();
+      const alreadyInScored = scored.some(
+        (s) => (s.item.modelLower || s.item.model.toLowerCase()) === dynamicModelLower
+      );
+      if (!alreadyInScored) {
+        const searchTokens = normalizeTokens(`${dynamicSpec.manufacturer} ${dynamicSpec.model}`);
+        scored.unshift({
+          item: {
+            brandId: brandId || 'outras',
+            manufacturer: dynamicSpec.manufacturer,
+            model: dynamicSpec.model,
+            modelLower: dynamicModelLower,
+            fullLabel: `${dynamicSpec.manufacturer} ${dynamicSpec.model}`,
+            wifiGen: dynamicSpec.wifi.generation,
+            has5G: Boolean(dynamicSpec.cellular.has5G),
+            searchTokens,
+            searchTokenSet: new Set(searchTokens),
+            compactKey: searchTokens.join(''),
+            priority: 110
+          },
+          score: 999
+        });
+      }
     }
   }
 
@@ -1877,9 +1952,45 @@ export function resolveKnownFamilySpecs(rawQueryOrModel) {
   return null;
 }
 
-async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) {
+function createAbortError(message = 'Consulta de dispositivo cancelada.') {
+  const err = new Error(message);
+  err.name = 'AbortError';
+  return err;
+}
+
+function isAbortError(err) {
+  return Boolean(err && typeof err === 'object' && err.name === 'AbortError');
+}
+
+function raceWithAbortSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener?.('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener?.('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener?.('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl, externalSignal = null) {
+  if (externalSignal?.aborted) {
+    throw createAbortError();
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener?.('abort', onExternalAbort, { once: true });
 
   try {
     const searchUrl = new URL(endpoint.url);
@@ -1895,9 +2006,11 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });
+    if (externalSignal?.aborted) throw createAbortError();
 
     if (!searchResp.ok) return null;
     const searchData = await searchResp.json();
+    if (externalSignal?.aborted) throw createAbortError();
     const hits = Array.isArray(searchData?.query?.search) ? searchData.query.search : [];
     if (hits.length === 0) return null;
 
@@ -1924,9 +2037,11 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });
+    if (externalSignal?.aborted) throw createAbortError();
 
     if (!pagesResp.ok) return null;
     const pagesData = await pagesResp.json();
+    if (externalSignal?.aborted) throw createAbortError();
     const pagesObj = pagesData?.query?.pages || {};
     const pagesList = Object.values(pagesObj).filter((p) => !p.missing);
 
@@ -2087,25 +2202,37 @@ async function searchMediaWikiEndpoint(endpoint, query, queryTokens, fetchImpl) 
     return null;
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener?.('abort', onExternalAbort);
   }
 }
 
-async function loadGooglePlayRegistry(fetchImpl, registryUrl = GOOGLE_PLAY_DEVICES_CDN) {
+async function loadGooglePlayRegistry(
+  fetchImpl,
+  registryUrl = GOOGLE_PLAY_DEVICES_CDN,
+  externalSignal = null
+) {
+  if (externalSignal?.aborted) {
+    throw createAbortError();
+  }
   if (googlePlayCatalogPromise) {
-    return googlePlayCatalogPromise;
+    return raceWithAbortSignal(googlePlayCatalogPromise, externalSignal);
   }
 
   googlePlayCatalogPromise = (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener?.('abort', onExternalAbort, { once: true });
     try {
       const resp = await fetchImpl(registryUrl, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal
       });
+      if (externalSignal?.aborted) throw createAbortError();
       if (!resp.ok) return [];
       const rawMap = await resp.json();
+      if (externalSignal?.aborted) throw createAbortError();
       if (!rawMap || typeof rawMap !== 'object') return [];
 
       const entries = [];
@@ -2131,20 +2258,32 @@ async function loadGooglePlayRegistry(fetchImpl, registryUrl = GOOGLE_PLAY_DEVIC
         });
       }
       return entries;
-    } catch {
+    } catch (err) {
       googlePlayCatalogPromise = null;
+      if (isAbortError(err) || externalSignal?.aborted) {
+        throw createAbortError();
+      }
       return [];
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener?.('abort', onExternalAbort);
     }
   })();
 
-  return googlePlayCatalogPromise;
+  return raceWithAbortSignal(googlePlayCatalogPromise, externalSignal);
 }
 
-async function searchGooglePlayRegistry(query, queryTokens, fetchImpl, registryUrl) {
+async function searchGooglePlayRegistry(
+  query,
+  queryTokens,
+  fetchImpl,
+  registryUrl,
+  externalSignal = null
+) {
   if (queryTokens.length === 0) return null;
-  const entries = await loadGooglePlayRegistry(fetchImpl, registryUrl);
+  if (externalSignal?.aborted) throw createAbortError();
+  const entries = await loadGooglePlayRegistry(fetchImpl, registryUrl, externalSignal);
+  if (externalSignal?.aborted) throw createAbortError();
   if (!Array.isArray(entries) || entries.length === 0) return null;
 
   const coreQueryTokens = queryTokens.filter((t) => !ACCESSORY_NOISE_TOKENS.has(t));
@@ -2462,6 +2601,14 @@ export class DeviceSpecsService {
     return getBrandModelSuggestions(brandId, rawInput, limit);
   }
 
+  warmBrand(brandId) {
+    return warmBrandCatalog(brandId);
+  }
+
+  scheduleCatalogWarmup(options) {
+    return scheduleCatalogWarmup(options);
+  }
+
   getPopularModels() {
     return [
       { manufacturer: 'Samsung', model: 'Galaxy A10' },
@@ -2474,6 +2621,10 @@ export class DeviceSpecsService {
   }
 
   async lookupDevice(rawQuery, options = {}) {
+    const signal = options?.signal || null;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const brandId = options?.brandId || null;
     const scopedRaw = brandId ? scopeQueryToBrand(rawQuery, brandId) : rawQuery;
     const query = expandTolerantDeviceQuery(scopedRaw);
@@ -2513,12 +2664,15 @@ export class DeviceSpecsService {
     // 1. Wikipedia Online (Infobox desembrulhado + validação estrita de modelo)
     try {
       for (const endpoint of WIKI_ENDPOINTS) {
+        if (signal?.aborted) throw createAbortError();
         const foundDevice = await searchMediaWikiEndpoint(
           endpoint,
           query,
           queryTokens,
-          this.fetchImpl
+          this.fetchImpl,
+          signal
         );
+        if (signal?.aborted) throw createAbortError();
         if (foundDevice) {
           const payload = {
             status: 'found',
@@ -2530,7 +2684,10 @@ export class DeviceSpecsService {
           return payload;
         }
       }
-    } catch {
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) {
+        throw createAbortError();
+      }
       // Segue para o registro oficial do Google Play
     }
 
@@ -2538,12 +2695,15 @@ export class DeviceSpecsService {
 
     // 2. Google Play Certified Devices Registry (30.000+ modelos com filtro estrito de variante)
     try {
+      if (signal?.aborted) throw createAbortError();
       const registryDevice = await searchGooglePlayRegistry(
         query,
         queryTokens,
         this.fetchImpl,
-        this.googlePlayRegistryUrl
+        this.googlePlayRegistryUrl,
+        signal
       );
+      if (signal?.aborted) throw createAbortError();
       if (registryDevice) {
         const payload = {
           status: 'found',
@@ -2554,8 +2714,15 @@ export class DeviceSpecsService {
         this.sessionCache.set(cacheKey, payload);
         return payload;
       }
-    } catch {
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) {
+        throw createAbortError();
+      }
       hadNetworkError = true;
+    }
+
+    if (signal?.aborted) {
+      throw createAbortError();
     }
 
     // 3. Base Determinística de Famílias e Gerações Conhecidas (2015–2026)

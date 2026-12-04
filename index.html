@@ -78,7 +78,7 @@
         <div class="brand-block">
           <div class="brand-title-row">
             <h1>Test<span>Ai</span></h1>
-            <span class="badge-pro adv-only" id="modeBadge">DIAGNÓSTICO INTELIGENTE</span>
+            <span class="badge-pro" id="modeBadge">DIAGNÓSTICO INTELIGENTE</span>
           </div>
           <p class="brand-subtitle adv-only" id="brandSubtitle">
             Descubra sua velocidade real e o que sua internet faz com estabilidade
@@ -115,60 +115,6 @@
       </header>
 
       <main class="container" id="mainContainer">
-        <!-- BARRA DE CONFIGURAÇÃO AVANÇADA (NOC) -->
-        <section class="control-bar glass adv-only" aria-label="Configurações avançadas da medição">
-          <div class="control-group">
-            <label class="control-label" for="profileSelect">Perfil de medição</label>
-            <select id="profileSelect" class="control-select">
-              <option value="light">Econômico / Sondagem Rápida (até 100 Mbps ou 4G/5G)</option>
-              <option value="standard" selected>Padrão Adaptativo (de 100 Mbps a 1 Gbps)</option>
-              <option value="multigig">Alta Capacidade (de 1 Gbps a 2,5 Gbps ou mais)</option>
-              <option value="stability">Estabilidade Prolongada (foco em Bufferbloat)</option>
-            </select>
-          </div>
-
-          <div class="control-actions">
-            <button
-              type="button"
-              id="contextToggleBtn"
-              class="btn-secondary"
-              aria-expanded="false"
-              aria-controls="contextDrawer"
-            >
-              + Contexto opcional
-            </button>
-            <button type="button" id="startBtnAdv" class="btn-primary">
-              Iniciar Diagnóstico
-            </button>
-          </div>
-
-          <div id="contextDrawer" class="context-drawer hidden">
-            <div class="control-group">
-              <label class="control-label" for="linkTypeSelect">Meio de conexão</label>
-              <select id="linkTypeSelect" class="control-select">
-                <option value="nao-informado" selected>Não informado</option>
-                <option value="ethernet">Cabo Ethernet (Cat5e/Cat6+)</option>
-                <option value="wifi-5-6">Wi-Fi 5 / 6 / 6E (5 GHz / 6 GHz)</option>
-                <option value="wifi-24">Wi-Fi 2,4 GHz</option>
-                <option value="movel">Rede Móvel (4G / 5G)</option>
-              </select>
-            </div>
-
-            <div class="control-group">
-              <label class="control-label" for="contractedInput">Plano contratado (Mbps)</label>
-              <input
-                type="number"
-                id="contractedInput"
-                class="control-input"
-                min="1"
-                max="100000"
-                step="1"
-                placeholder="Ex.: 500"
-              />
-            </div>
-          </div>
-        </section>
-
         <!-- BARRA DE PROGRESSO COMPARTILHADA + SELETOR DE ROTA/SERVIDOR & IP DO USUÁRIO -->
         <div class="route-status-bar" id="routeStatusBar">
           <div class="route-pill-cluster">
@@ -176,7 +122,7 @@
               <span class="status-dot online" id="networkDot"></span>
               <span id="networkStatusText">Online</span>
             </span>
-            <span class="route-sep simple-only" aria-hidden="true">·</span>
+            <span class="route-sep" aria-hidden="true">·</span>
             <button
               type="button"
               class="route-origin-badge tone-warning"
@@ -189,9 +135,9 @@
               aria-label="Rota Externa Cloudflare. Clique para escolher ou detectar o servidor mais próximo."
             >
               <span class="route-origin-dot" aria-hidden="true"></span>
-              <span class="route-short-name simple-only" id="routeShortName">Cloudflare</span>
+              <span class="route-short-name" id="routeShortName">Cloudflare</span>
               <span class="route-full-name" id="routeOriginText">Rota Externa • Cloudflare</span>
-              <span class="route-ping-sep simple-only hidden" id="routePingSep" aria-hidden="true">·</span>
+              <span class="route-ping-sep hidden" id="routePingSep" aria-hidden="true">·</span>
               <span class="route-ping-chip mono hidden" id="routePingChip"></span>
               <svg
                 class="ui-icon ui-icon-sm route-chevron-icon"
@@ -244,7 +190,7 @@
 
           <button
             type="button"
-            class="route-details-trigger simple-only"
+            class="route-details-trigger"
             id="connectionDetailsTrigger"
             aria-haspopup="dialog"
             aria-controls="connectionDetailsPopover"
@@ -252,7 +198,7 @@
           >
             <span>Detalhes</span>
             <svg
-              class="ui-icon ui-icon-sm route-details-chevron"
+              class="ui-icon ui-icon-sm route-details-icon"
               viewBox="0 0 24 24"
               width="14"
               height="14"
@@ -264,7 +210,8 @@
               aria-hidden="true"
               focusable="false"
             >
-              <polyline points="6 9 12 15 18 9" />
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="15" y1="4" x2="15" y2="20" />
             </svg>
           </button>
 
@@ -273,11 +220,35 @@
             class="route-popover server-popover hidden"
             id="serverSelectorPopover"
             role="dialog"
-            aria-label="Selecionar servidor de medição"
+            aria-modal="true"
+            aria-labelledby="serverPopoverTitle"
           >
             <div class="route-popover-header">
+              <button
+                type="button"
+                class="sheet-back-btn hidden"
+                id="backFromServerSheetBtn"
+                aria-label="Voltar para Detalhes da conexão"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Voltar</span>
+              </button>
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Servidores de Medição</h2>
+                <h2 class="route-popover-title" id="serverPopoverTitle">Servidores de Medição</h2>
                 <p class="route-popover-subtitle" id="serverRegionLabel">
                   Detectando servidores próximos...
                 </p>
@@ -345,7 +316,7 @@
                   id="customServerInput"
                   class="control-input custom-server-input"
                   maxlength="160"
-                  placeholder="Buscar servidor ou digitar host HTTPS compatível (ex.: speed.seuprovedor.com.br)"
+                  placeholder="Buscar ou host HTTPS"
                   aria-label="Buscar servidor ou digitar endereço HTTPS liberado"
                 />
               </div>
@@ -380,11 +351,35 @@
             class="route-popover ip-popover hidden"
             id="ipIdentityPopover"
             role="dialog"
-            aria-label="Identidade da conexão e IP público"
+            aria-modal="true"
+            aria-labelledby="ipPopoverTitle"
           >
             <div class="route-popover-header">
+              <button
+                type="button"
+                class="sheet-back-btn hidden"
+                id="backFromIpSheetBtn"
+                aria-label="Voltar para Detalhes da conexão"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Voltar</span>
+              </button>
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Identidade da Conexão</h2>
+                <h2 class="route-popover-title" id="ipPopoverTitle">Identidade da Conexão</h2>
                 <p class="route-popover-subtitle">Identificação da sessão e privacidade de IP</p>
               </div>
               <div class="route-popover-header-actions">
@@ -485,11 +480,12 @@
             class="route-popover details-popover hidden"
             id="connectionDetailsPopover"
             role="dialog"
-            aria-label="Detalhes da conexão"
+            aria-modal="true"
+            aria-labelledby="detailsPopoverTitle"
           >
             <div class="route-popover-header">
               <div class="route-popover-title-wrap">
-                <h2 class="route-popover-title">Detalhes da conexão</h2>
+                <h2 class="route-popover-title" id="detailsPopoverTitle">Detalhes da conexão</h2>
                 <p class="route-popover-subtitle">Rota, servidor e privacidade de IP</p>
               </div>
               <button
@@ -542,8 +538,163 @@
             </div>
           </div>
 
+          <!-- POPOVER 4: DIÁLOGO FOCADO DE MODELO DO APARELHO -->
+          <div
+            class="route-popover device-model-sheet hidden"
+            id="deviceModelSheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deviceModelSheetTitle"
+          >
+            <div class="route-popover-header">
+              <div class="route-popover-title-wrap">
+                <h2 class="route-popover-title" id="deviceModelSheetTitle">Modelo do aparelho</h2>
+                <p class="route-popover-subtitle" id="deviceModelSheetSubtitle">
+                  Digite ou escolha o modelo para consultar a capacidade Wi-Fi e 5G
+                </p>
+              </div>
+              <button
+                type="button"
+                class="route-close-btn"
+                id="closeDeviceModelSheetBtn"
+                aria-label="Fechar seleção de modelo"
+              >
+                <svg
+                  class="ui-icon ui-icon-sm"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- PASSO 2: BUSCA DO MODELO + AUTOCOMPLETE INSTANTÂNEO -->
+            <div class="device-step-block hidden" id="deviceModelStep">
+              <form class="device-search-form" id="deviceSearchForm" autocomplete="off">
+                <div class="control-group device-input-wrap">
+                  <label class="control-label" for="deviceQueryInput" id="deviceQueryLabel">
+                    Modelo do aparelho
+                  </label>
+                  <input
+                    type="text"
+                    id="deviceQueryInput"
+                    class="control-input"
+                    maxlength="80"
+                    disabled
+                    placeholder="Selecione uma marca acima..."
+                  />
+                </div>
+                <button type="submit" class="btn-secondary" id="deviceSearchBtn" disabled>
+                  Consultar
+                </button>
+              </form>
+
+              <div
+                id="deviceFeedback"
+                class="device-feedback hidden"
+                role="status"
+                aria-live="polite"
+              ></div>
+
+              <div class="device-fallback-row">
+                <a
+                  id="deviceGoogleLink"
+                  class="device-fallback-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled="true"
+                >
+                  Seu dispositivo não aparece? Pesquisar no Google <span aria-hidden="true">↗</span>
+                  <span class="sr-only">(abre em nova aba)</span>
+                </a>
+                <span class="device-fallback-hint">
+                  Abre o Google em nova aba com o modelo digitado.
+                </span>
+              </div>
+
+              <!-- SUGESTÕES COERENTES EM TEMPO REAL A CADA TECLA -->
+              <div class="device-suggestions-box hidden" id="deviceSuggestionsBox">
+                <div class="device-suggestions-header">
+                  <span class="device-suggestions-title" id="deviceSuggestionsTitle">
+                    Modelos sugeridos:
+                  </span>
+                </div>
+                <div
+                  class="device-chips"
+                  id="deviceLiveSuggestions"
+                  role="listbox"
+                  aria-label="Sugestões de modelos compatíveis com a escrita"
+                ></div>
+              </div>
+            </div>
+          </div>
+
           <div class="route-popover-backdrop hidden" id="routePopoverBackdrop" aria-hidden="true"></div>
         </div>
+
+        <!-- BARRA DE CONFIGURAÇÃO AVANÇADA (NOC) -->
+        <section class="control-bar glass adv-only" aria-label="Configurações avançadas da medição">
+          <div class="control-group">
+            <label class="control-label" for="profileSelect">Perfil de medição</label>
+            <select id="profileSelect" class="control-select">
+              <option value="light">Rápido / Móvel (4G/5G)</option>
+              <option value="standard" selected>Padrão (100 Mbps a 1 Gbps)</option>
+              <option value="multigig">Multi-Gigabit (1 a 2,5 Gbps+)</option>
+              <option value="stability">Estabilidade (Bufferbloat)</option>
+            </select>
+          </div>
+
+          <div class="control-actions">
+            <button
+              type="button"
+              id="contextToggleBtn"
+              class="btn-secondary"
+              aria-expanded="false"
+              aria-controls="contextDrawer"
+            >
+              + Contexto opcional
+            </button>
+            <button type="button" id="startBtnAdv" class="btn-primary">
+              Iniciar Diagnóstico
+            </button>
+          </div>
+
+          <div id="contextDrawer" class="context-drawer hidden">
+            <div class="control-group">
+              <label class="control-label" for="linkTypeSelect">Meio de conexão</label>
+              <select id="linkTypeSelect" class="control-select">
+                <option value="nao-informado" selected>Não informado</option>
+                <option value="ethernet">Cabo Ethernet (Cat5e/Cat6+)</option>
+                <option value="wifi-5-6">Wi-Fi 5 / 6 / 6E (5 GHz / 6 GHz)</option>
+                <option value="wifi-24">Wi-Fi 2,4 GHz</option>
+                <option value="movel">Rede Móvel (4G / 5G)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="contractedInput">Plano contratado (Mbps)</label>
+              <input
+                type="number"
+                id="contractedInput"
+                class="control-input"
+                min="1"
+                max="100000"
+                step="1"
+                placeholder="Ex.: 500"
+              />
+            </div>
+          </div>
+        </section>
 
         <section
           class="progress-wrap"
@@ -978,7 +1129,7 @@
                   <div class="current-speed-box">
                     <span class="eyebrow" id="liveMetricTitle">VAZÃO ATUAL</span>
                     <div class="speed-number-row">
-                      <span class="speed-number" id="currentSpeed">0.0</span>
+                      <span class="speed-number" id="currentSpeed">0,0</span>
                       <span class="unit" id="advSpeedUnit">Mbps</span>
                     </div>
                     <span class="phase-badge" id="phaseLabel">Aguardando</span>
@@ -1412,66 +1563,6 @@
                   role="radiogroup"
                   aria-label="Marca do dispositivo"
                 ></div>
-              </div>
-
-              <!-- PASSO 2: BUSCA DO MODELO + AUTOCOMPLETE INSTANTÂNEO -->
-              <div class="device-step-block hidden" id="deviceModelStep">
-                <form class="device-search-form" id="deviceSearchForm" autocomplete="off">
-                  <div class="control-group device-input-wrap">
-                    <label class="control-label" for="deviceQueryInput" id="deviceQueryLabel">
-                      Modelo do aparelho
-                    </label>
-                    <input
-                      type="text"
-                      id="deviceQueryInput"
-                      class="control-input"
-                      maxlength="80"
-                      disabled
-                      placeholder="Selecione uma marca acima..."
-                    />
-                  </div>
-                  <button type="submit" class="btn-secondary" id="deviceSearchBtn" disabled>
-                    Consultar
-                  </button>
-                </form>
-
-                <div
-                  id="deviceFeedback"
-                  class="device-feedback hidden"
-                  role="status"
-                  aria-live="polite"
-                ></div>
-
-                <div class="device-fallback-row">
-                  <a
-                    id="deviceGoogleLink"
-                    class="device-fallback-link"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-disabled="true"
-                  >
-                    Seu dispositivo não aparece? Pesquisar no Google <span aria-hidden="true">↗</span>
-                    <span class="sr-only">(abre em nova aba)</span>
-                  </a>
-                  <span class="device-fallback-hint">
-                    Abre o Google em nova aba com o modelo digitado.
-                  </span>
-                </div>
-
-                <!-- SUGESTÕES COERENTES EM TEMPO REAL A CADA TECLA -->
-                <div class="device-suggestions-box hidden" id="deviceSuggestionsBox">
-                  <div class="device-suggestions-header">
-                    <span class="device-suggestions-title" id="deviceSuggestionsTitle">
-                      Modelos sugeridos:
-                    </span>
-                  </div>
-                  <div
-                    class="device-chips"
-                    id="deviceLiveSuggestions"
-                    role="listbox"
-                    aria-label="Sugestões de modelos compatíveis com a escrita"
-                  ></div>
-                </div>
               </div>
 
               <div id="deviceResultPanel" class="device-result-panel hidden"></div>

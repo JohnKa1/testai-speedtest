@@ -9,7 +9,8 @@ import {
   createEl,
   formatDateTime,
   formatDeltaMs,
-  formatMetricWithUnit
+  formatMetricWithUnit,
+  formatPtBrDecimal
 } from '../utils/formatters.js';
 import { isNonNegativeNumber, METRIC_STATUS } from '../utils/validators.js';
 
@@ -60,13 +61,15 @@ export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare, ski
       createEl(
         'td',
         'mono',
-        formatMetricWithUnit(
-          rec.downloadMbps,
-          'Mbps',
-          1,
-          isNonNegativeNumber(rec.downloadMbps)
-            ? METRIC_STATUS.MEASURED
-            : METRIC_STATUS.UNAVAILABLE
+        formatPtBrDecimal(
+          formatMetricWithUnit(
+            rec.downloadMbps,
+            'Mbps',
+            1,
+            isNonNegativeNumber(rec.downloadMbps)
+              ? METRIC_STATUS.MEASURED
+              : METRIC_STATUS.UNAVAILABLE
+          )
         )
       )
     );
@@ -74,11 +77,13 @@ export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare, ski
       createEl(
         'td',
         'mono',
-        formatMetricWithUnit(
-          rec.uploadMbps,
-          'Mbps',
-          1,
-          isNonNegativeNumber(rec.uploadMbps) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+        formatPtBrDecimal(
+          formatMetricWithUnit(
+            rec.uploadMbps,
+            'Mbps',
+            1,
+            isNonNegativeNumber(rec.uploadMbps) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+          )
         )
       )
     );
@@ -86,17 +91,19 @@ export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare, ski
       createEl(
         'td',
         'mono',
-        `${formatMetricWithUnit(
-          rec.pingMs,
-          'ms',
-          0,
-          isNonNegativeNumber(rec.pingMs) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
-        )} / ${formatMetricWithUnit(
-          rec.jitterMs,
-          'ms',
-          1,
-          isNonNegativeNumber(rec.jitterMs) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
-        )}`
+        formatPtBrDecimal(
+          `${formatMetricWithUnit(
+            rec.pingMs,
+            'ms',
+            0,
+            isNonNegativeNumber(rec.pingMs) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+          )} / ${formatMetricWithUnit(
+            rec.jitterMs,
+            'ms',
+            1,
+            isNonNegativeNumber(rec.jitterMs) ? METRIC_STATUS.MEASURED : METRIC_STATUS.UNAVAILABLE
+          )}`
+        )
       )
     );
     tr.appendChild(
@@ -142,7 +149,7 @@ export function renderHistoryPanel({ state, onDeleteRecord, onToggleCompare, ski
         const formatSigned = (val, unit, dec = 1) => {
           if (!Number.isFinite(val)) return 'N/D';
           const sign = val > 0 ? '+' : '';
-          return `${sign}${val.toFixed(dec)} ${unit}`;
+          return formatPtBrDecimal(`${sign}${val.toFixed(dec)} ${unit}`);
         };
 
         compBox.appendChild(

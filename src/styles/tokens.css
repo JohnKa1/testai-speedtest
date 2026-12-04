@@ -49,6 +49,12 @@
   --accent-cyan-line: rgba(0, 229, 255, 0.42);
   --accent-cyan-glow: rgba(0, 229, 255, 0.34);
   --accent-cyan-glow-strong: rgba(0, 229, 255, 0.56);
+
+  /* Tonalidade azulada de seleção e foco (WCAG 2.2 >= 4.5:1 texto / >= 3:1 UI) */
+  --tint-bg: rgba(0, 229, 255, 0.12);
+  --tint-bg-strong: rgba(0, 229, 255, 0.18);
+  --tint-line: rgba(0, 229, 255, 0.45);
+  --tint-text: #00E5FF;
   --series-down-glow: rgba(56, 189, 248, 0.24);
   --series-up-glow: rgba(167, 139, 250, 0.24);
   --series-down-line: rgba(0, 229, 255, 0.48);

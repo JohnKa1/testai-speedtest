@@ -21,6 +21,7 @@ import * as charts from '../src/components/charts.js';
 import * as telemetryView from '../src/ui/telemetry-view.js';
 import * as simpleView from '../src/ui/simple-view.js';
 import * as devicePanel from '../src/ui/device-panel.js';
+import * as deviceModelDialog from '../src/ui/device-model-dialog.js';
 import * as diagnosticsView from '../src/ui/diagnostics-view.js';
 import * as historyView from '../src/ui/history-view.js';
 
@@ -53,6 +54,7 @@ describe('TestAi — Contratos de Módulos Públicos', () => {
     assert.equal(typeof devicePanel.getBrandDisplayLabel, 'function');
     assert.equal(typeof devicePanel.getBrandPlaceholderExample, 'function');
     assert.equal(typeof devicePanel.getBrandSearchName, 'function');
+    assert.equal(typeof deviceModelDialog.createDeviceModelDialog, 'function');
     assert.equal(typeof diagnosticsView.renderDiagnosticsAndGaming, 'function');
     assert.equal(typeof diagnosticsView.renderTechnicalPanel, 'function');
     assert.equal(typeof diagnosticsView.resetDiagnosticsAndTechnicalUI, 'function');

@@ -77,19 +77,24 @@
 }
 
 .brand-option:hover {
-  background-color: var(--glass-bg-elevated);
-  border-color: var(--glass-border-bright);
-  box-shadow: inset 0 1px 0 var(--bevel-top-strong), 0 0 12px var(--white-sheen);
+  background-color: var(--tint-bg);
+  border-color: var(--tint-line);
+  box-shadow: inset 0 1px 0 var(--bevel-top-strong);
   color: var(--text-1);
 }
 
 .brand-radio:checked + .brand-option,
 .brand-option.is-active,
 .brand-option.is-active:hover {
-  background: var(--surface-2);
-  border-color: var(--info-line);
-  box-shadow: inset 0 0 0 1px var(--info-line);
+  background: var(--tint-bg-strong);
+  border-color: var(--tint-line);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
   color: var(--text-1);
+}
+
+.brand-radio:focus-visible + .brand-option {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -113,7 +118,7 @@
   display: none;
   font-size: var(--fs-label);
   font-weight: 800;
-  color: var(--text-1);
+  color: var(--tint-text);
   flex-shrink: 0;
 }
 
@@ -160,7 +165,7 @@
 
 .suggestion-chip-meta {
   font-size: var(--fs-label);
-  color: var(--info);
+  color: var(--tint-text);
 }
 
 .device-search-form {
@@ -172,6 +177,14 @@
 
 .device-search-form .btn-secondary {
   width: 100%;
+}
+
+.device-input-wrap .control-input:focus,
+.device-input-wrap .control-input:focus-visible {
+  border-color: var(--tint-line);
+  box-shadow: 0 0 0 3px var(--tint-bg);
+  background-color: var(--surface-2);
+  outline: none;
 }
 
 .device-fallback-row {
@@ -259,15 +272,15 @@
 }
 
 .chip-btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--line-strong);
+  background: var(--tint-bg);
+  border-color: var(--tint-line);
   color: var(--text-1);
 }
 
 .chip-btn.is-active,
 .chip-btn.is-active:hover {
-  background: var(--info-bg);
-  border-color: var(--info-line);
+  background: var(--tint-bg-strong);
+  border-color: var(--tint-line);
   color: var(--text-1);
 }
 
@@ -311,6 +324,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+.device-result-panel:not(.hidden) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 .device-result-header {
@@ -507,6 +525,29 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--sp-3);
+}
+
+.device-model-sheet {
+  max-height: min(86dvh, var(--vv-height, 640px));
+  overscroll-behavior: contain;
+}
+
+.device-model-sheet .device-step-block {
+  padding: 0;
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+.device-model-sheet #deviceModelStep:not(.hidden) {
+  animation: none;
+}
+
+.device-change-model-btn {
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-label);
 }
 
 .device-provenance {
